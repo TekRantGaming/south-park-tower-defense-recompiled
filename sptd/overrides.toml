@@ -1,0 +1,4 @@
+# Hand made analysis fixes for default.xex 0.0.1.2.
+[functions]
+# The analyzer ended sub_824A0960 at 0x824A0DA4, while its branches reach 0x824A0E10..0x824A0EC8.
+"0x824A0960" = { size = 0x578 }

@@ -12,6 +12,9 @@
 # --- Downloaded / build output ---
 /tools/rexglue/
 /sptd/out/
+/launcher/build/
+/launcher/build-*/
+/launcher/*.log
 /shots/
 /dist/
 /refs/

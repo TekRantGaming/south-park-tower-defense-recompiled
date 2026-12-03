@@ -6,7 +6,7 @@
 // count, ids, &size, buffer, overlapped). The result handler
 // (sub_82298038) accepts each setting only when its source is
 // XSOURCE_DEFAULT (1, "nothing saved yet") or XSOURCE_TITLE (2) with binary
-// data. ReXGlue v0.10.0 answers a setting that was never written with source
+// data. ReXGlue (v0.10 and still v0.12) answers a setting that was never written with source
 // 0 (XSOURCE_NO_VALUE), which the game treats as a corrupt save: it marks the
 // signed-in player's slot as failed, and the next lookup of that player
 // (sub_82101AF0 via sub_82297C48) dereferences a null pointer at the title
@@ -14,12 +14,14 @@
 //
 // After the real call, rewrite source 0 to 1 for those three settings. Saved
 // blobs (source 2) are untouched. The read completes immediately in ReXGlue,
-// so the buffer is filled when the call returns.
+// so the buffer is filled when the call returns (v0.12: XamUserReadProfileSettingsEx
+// fills it before completing the overlapped call).
 
 #include <cstdint>
 
-#include <rex/hook.h>
-#include <rex/logging.h>
+#include <rex/ppc/hook.h>
+#include <rex/ppc/recompiled_code.h>
+#include <rex/logging/logger.h>
 
 namespace {
 

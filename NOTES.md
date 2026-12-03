@@ -1,8 +1,86 @@
 # Technical notes
 
 South Park: Let's Go Tower Defense Play! (XBLA, title `58410931`, `default.xex` 0.0.1.2, 8,499,200 bytes,
-CRC32 `A21E2AF7`) on the prebuilt ReXGlue SDK v0.10.0, with no SDK patches. Analysis data that comes from the game
+CRC32 `A21E2AF7`) on the prebuilt ReXGlue SDK v0.12.0 (v0.10.0 up to v0.1.0), with no SDK patches. Analysis data that comes from the game
 (images, dumps, generated code) stays local and is git-ignored.
+
+## v2.0 (2026-12): ReXGlue SDK v0.12.0, TRG Launcher v3, RecompLauncher
+
+The sections after this one are the v0.1.0 notes; where they disagree, this one is current.
+
+- **SDK v0.12.0** (`TitleApp`, `SettingsRegistry`, `sptd/src/main.cpp`). The old flat keys (`vsync`,
+  `resolution_scale`, `license_mask`, `user_language`, `native_2x_msaa`...) are aliased to the v0.12 names in
+  `sptd/src/settings.cpp`, so v0.1.0 settings files keep working and are not rewritten. Port defaults (full licence,
+  windowed, cache in `{app.root}/cache`, `gpu.vsync` locked on: the game paces itself by the 60 Hz vblank) are set
+  in the title layer. Every SDK module (`rex*.dll` / `librex*.so`) ships beside the program.
+- **Launcher**: `launcher/` builds TRG Launcher v3 (`third_party/trg-launcher`, branch `portable-and-recomplauncher`)
+  with this game's facts in `launcher/src/project.cpp`: the XBLA package (0.0.1.2, media ID `7F1BDFA7`), the two
+  optional DLC (Bonus Levels `7A56F969...`, Professor Chaos `6C2A0E1B...`), shader preparing and checking, portable
+  mode, the RecompLauncher entry points, and the projects row (1943 Reborn and King Kong pinned first, the rest
+  shuffled each start; Tenorman's Revenge in, The Incredible Hulk out). Art: `docs/steam` (`tools/make_art.py`).
+- **DLC** (`sptd/src/addons.cpp`): the launcher extracts each pack to `addons/dlc/<id>` and lists it in
+  `addons.toml`; the game copies the listed packs into its content folder at start (marked `sptd-dlc.txt`) and
+  removes packs it put there that are no longer listed. Tested with none (5 challenge levels), Professor Chaos alone
+  and both (7 challenge levels).
+- **Menus read keystrokes.** The game's menus are driven by `XInputGetKeystroke(Ex)` (`sub_82448908`,
+  `sub_82448928`, any user), gameplay by `XInputGetState` (`sub_82448838`). Button remapping now applies to both
+  (`RemapKeystroke`, `sptd/src/hooks_input.cpp`); in v0.1.0 it reached gameplay only. Scripted input (the shader
+  warm-up, `SPTD_DEV_INPUT`) queues keystrokes as well as pad state.
+- **Closing the window could hang the process**: `sub_821C6E58`, the D3D ring buffer's
+  "make room", loops until the GPU's read pointer moves, asking `sub_821B9270` each time whether to keep waiting
+  (it calls the GPU hang handler `sub_821C8B30` every 5 s and waits again). At shutdown the runtime stops the GPU
+  before the game's main thread, so the loop never ends ("Guest thread 'Main XThread' still running after 2000
+  ms" for ever). `sptd/src/hooks_frame.cpp` answers 0 once `rex::app::IsShutdownRequested()`. Found from a
+  minidump of the hung process; closing at the title screen, in menus and in level 1 now exits 0.
+- **Shaders** (nothing ships): after setup the launcher runs the game with `--sptd_prepare_shaders` in a hidden
+  640x360 window with a throwaway save folder (`cache/shader-warmup`, removed after). The game plays a built-in
+  script (`sptd/src/shader_prepare.cpp`, `kWarmup`): logos, title, Campaign, Normal, then Stan's House (level 1)
+  into its first waves, 130 s from the first frame (about 136 s in all). Collection runs found 32 pipelines from 27
+  shaders over the menus and level 1, and none more in level 2 or the other menus; the warm-up builds 28 of them
+  and all 27 shaders, the rest are made the first time they are drawn. The manifest
+  (`cache/shaders/shader-manifest.txt`, each store file's length and FNV-1a 64) is written at exit (`OnRelease`);
+  the launcher (`verifies_shaders`) prepares again before Play when a store no longer matches, and the game deletes
+  such a store at start and writes no manifest. The window never shows (`HideWindowsFromStart`, as in Outpost
+  Kaloki X): 0 of 15,866 samples taken every 5 ms during a prepare were visible.
+- **Language**: TRG Launcher v3 got `GameInfo::languages` (a Language section when set; submodule branch
+  `portable-and-recomplauncher`); this port lists the package's six, written as `user_language` (aliased to
+  `kernel.user_language`): 1 English, 3 German, 5 Spanish, 4 French, 6 Italian, 2 Japanese. French and Japanese
+  checked in the menus.
+- **"Ready", not a count**: the launcher keeps the progress file's last `done`/`total` as the number of shaders.
+  The warm-up counts seconds, so the game writes 0 for both once done and the launcher shows "Ready".
+- **Achievements**: the SDK draws the pop up; `sptd/src/achievement_chime.cpp` restyles it as the 360 pill and
+  plays the TRG chime. `sptd/src/recomp_achievements.cpp` passes unlocks to RecompLauncher when
+  `third_party/rl-achievements` is checked out; without it, stubs.
+- **Saves** are written by the game on certain events (seen when the in-game settings are accepted), to
+  `user/58410931/profile/User/63E83FFD..FFF` under the game's folder; reload checked.
+- **v0.1.0 to v2**: the launcher is `south_park_td(.exe)` (v0.1.0's exe name) and the game `south_park_td_game`, so
+  v0.1.0's updater (newest release, first `*-windows-x64.zip`, finds `south_park_td.exe`) installs the whole v2
+  folder and restarts into the v2 launcher. `MigrateFromV1` (`launcher/src/project.cpp`) moves `game/` and the
+  settings (`RenameV1Keys`: `camera_sensitivity` to `stick_sensitivity`, `vibration_strength` to `vibration`,
+  `invert_rs_*` to `invert_*`, `map_*` to `remap_*`) into `games/south_park_td`, copies saves from
+  `Documents\south_park_td\58410931` (Linux: `${XDG_DATA_HOME:-~/.local/share}/south_park_td`) when v2 has none,
+  removes v0.1.0's leftovers and writes `v1-import.txt`. Tested with a harness built from v0.1.0's `updater.cpp`
+  against a local fake GitHub. **Publish order**: `packages-vX` first, `vX` last.
+- **RecompLauncher**: `recomplauncher.json` (validated against the schema); `--prepare --game= --dlc1= --dlc2=`
+  installs, builds the shaders and writes `{data}/south_park_td_recompiled.prepared`; `--play` returns the game's
+  exit code (4 not installed, 5 could not start).
+- **Builds**: test aids (`SPTD_DEV_INPUT`, `SPTD_DEV_REMAP`, `SPTD_DUMP_IMAGE`) only in RelWithDebInfo
+  (`SPTD_DEV_AIDS`); `tools\make_release.ps1` refuses a build that has them. Both exes have version information
+  and the icon (bitmap entries only). The launcher is linked with `/guard:cf /CETCOMPAT /RELEASE` and a CodeView
+  record; the game with `/CETCOMPAT /RELEASE` and a CodeView record, without `/guard:cf` (it would check every
+  indirect call of the recompiled code). Linux: an apostrophe in the checkout's path (as in this one's) breaks
+  SDL2's custom commands under Ninja; `tools/linux/build_linux.sh` adds `VERBATIM` to them
+  (`tools/linux/sdl2_verbatim.py`).
+- **Tested** (Windows): RecompLauncher route (hidden prepare, Play loads 28 pipelines, DLC added later), the
+  launcher's own Download from a local fake GitHub, v0.1.0's updater to v2 with the migration, every launcher
+  screen once under AddressSanitizer (no reports), a damaged store deleted and rebuilt, closing from the title,
+  menus and level 1.
+- **Tested** (Linux): WSL Ubuntu 24.04 (llvmpipe) as RecompLauncher runs the tarball: prepare with one pack, then
+  both, Play; its own XDG data and cache folders stayed empty (PulseAudio writes its cookie under XDG config). ROG
+  Ally (Bazzite, RADV): prepare with both packs (130 s), Play loads 29 pipelines from storage at 60 FPS, the AppImage
+  opens the launcher with its portable folder beside it and nothing in the XDG folders.
+
+## v0.1.0 notes
 
 Prior art: [superheher/south-park-tower-defence-recomp](https://github.com/superheher/south-park-tower-defence-recomp)
 (MIT) ported the game to Linux on ReXGlue v0.8.0 with 19 SDK patches. This port starts again from v0.10.0, which

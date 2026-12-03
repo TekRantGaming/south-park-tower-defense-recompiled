@@ -1,0 +1,231 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "TekRantGaming/south-park-tower-defense-recompiled",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your South Park: Let's Go Tower Defense Play! package from Xbox Live Arcade.",
+      "help": "On your console's drive: Content/0000000000000000/58410931/000D0000. Pick the file inside that folder.",
+      "formats": [
+        {
+          "type": "file"
+        }
+      ],
+      "check": {
+        "ids": [
+          "58410931"
+        ]
+      }
+    },
+    {
+      "id": "dlc1",
+      "label": "Bonus Levels (DLC)",
+      "help": "Either add-on pack, in any order: Content/0000000000000000/58410931/00000002.",
+      "role": "dlc",
+      "optional": true,
+      "formats": [
+        {
+          "type": "file"
+        }
+      ],
+      "check": {
+        "ids": [
+          "58410931"
+        ]
+      }
+    },
+    {
+      "id": "dlc2",
+      "label": "Professor Chaos (DLC)",
+      "role": "dlc",
+      "optional": true,
+      "formats": [
+        {
+          "type": "file"
+        }
+      ],
+      "check": {
+        "ids": [
+          "58410931"
+        ]
+      }
+    }
+  ],
+  "prepare": {
+    "program": [
+      "south_park_td.exe",
+      "SouthParkTD-x86_64.AppImage"
+    ],
+    "args": [
+      "--prepare",
+      "--game={input:game}",
+      "--dlc1={input:dlc1}",
+      "--dlc2={input:dlc2}"
+    ],
+    "label": "Your game and its add-on packs, then the shaders for your graphics card",
+    "done": [
+      "{data}/south_park_td_recompiled.prepared"
+    ],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": [
+      "south_park_td.exe",
+      "SouthParkTD-x86_64.AppImage"
+    ],
+    "args": [
+      "--play"
+    ]
+  },
+  "saves": [
+    "{data}/games/south_park_td/user",
+    "{data}/games/south_park_td/south_park_td.toml"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [
+        {
+          "path": "{data}/games/south_park_td/south_park_td.toml"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "window",
+      "label": "Window",
+      "help": "Fullscreen fills your screen. Windowed opens the game in a window.",
+      "choices": [
+        {
+          "label": "Fullscreen",
+          "set": {
+            "fullscreen": "true"
+          }
+        },
+        {
+          "label": "Windowed",
+          "set": {
+            "fullscreen": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "fullscreen": "false"
+      }
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "help": "What the game draws at. 720p is the console's own; 1440p is sharp on a 1080p screen; 4K needs a fast graphics card.",
+      "choices": [
+        {
+          "label": "720p",
+          "set": {
+            "resolution_scale": "1"
+          }
+        },
+        {
+          "label": "1440p",
+          "set": {
+            "resolution_scale": "2"
+          }
+        },
+        {
+          "label": "4K",
+          "set": {
+            "resolution_scale": "3"
+          }
+        }
+      ],
+      "defaults": {
+        "resolution_scale": "1"
+      }
+    },
+    {
+      "id": "vibration",
+      "label": "Vibration",
+      "group": "Controls",
+      "help": "How strongly your controller rumbles.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "sptd_vibration": "0"
+          }
+        },
+        {
+          "label": "Half",
+          "set": {
+            "sptd_vibration": "50"
+          }
+        },
+        {
+          "label": "Full",
+          "set": {
+            "sptd_vibration": "100"
+          }
+        }
+      ],
+      "defaults": {
+        "sptd_vibration": "100"
+      }
+    }
+  ],
+  "folders": {
+    "game": [
+      {
+        "path": "{data}/games/south_park_td/game"
+      }
+    ],
+    "saves": [
+      {
+        "path": "{data}/games/south_park_td/user"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}/games/south_park_td/logs"
+      }
+    ],
+    "cache": [
+      {
+        "path": "{data}/games/south_park_td/cache"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Saves",
+      "help": "Your campaign progress and your achievements.",
+      "open": "saves"
+    },
+    {
+      "id": "logs",
+      "label": "Logs",
+      "help": "The game's logs, for bug reports.",
+      "open": "logs"
+    },
+    {
+      "id": "shaders",
+      "label": "Shader cache",
+      "help": "Shaders the game has built. Clearing only helps if graphics look wrong after an update.",
+      "clear": "cache/shaders"
+    }
+  ],
+  "exit_codes": {
+    "4": "The game's files are missing. Set it up again on the game's page.",
+    "5": "The game could not be started. Install it again from the game's page."
+  },
+  "system": {
+    "windows": {
+      "version": "10"
+    },
+    "linux": {
+      "glibc": "2.38"
+    }
+  }
+}

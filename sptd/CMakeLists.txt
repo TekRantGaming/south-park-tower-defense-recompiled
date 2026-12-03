@@ -1,71 +1,76 @@
-﻿# south_park_td - ReXGlue Recompiled Project
-#
-# SDK boilerplate lives in generated/rexglue.cmake.
+# South Park: Let's Go Tower Defense Play!: the game, recompiled from the Xbox Live
+# Arcade executable (0.0.1.2) by the ReXGlue SDK v0.12. The launcher is a separate
+# project (../launcher) that installs the player's files and starts this program.
 
 cmake_minimum_required(VERSION 3.25)
-project(south_park_td VERSION 0.1.0 LANGUAGES C CXX)
+project(south_park_td VERSION 2.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-include(generated/rexglue.cmake)
+find_package(rexglue 0.12.0 REQUIRED CONFIG)
+rexglue_project(south_park_td OUTPUT_DIR generated/default)
 
-# TRG Launcher (third_party/trg-launcher, a submodule). It draws inside the
-# runtime's own Dear ImGui frame, so it must use the ImGui compiled into
-# rexruntime (one ImGui context), never a downloaded copy.
-add_library(sptd_imgui INTERFACE)
-target_link_libraries(sptd_imgui INTERFACE rex::runtime)
-set(TRG_LAUNCHER_IMGUI_TARGET sptd_imgui CACHE STRING "" FORCE)
-set(TRG_LAUNCHER_STANDALONE OFF CACHE BOOL "" FORCE)
-set(TRG_LAUNCHER_BUILD_DEMO OFF CACHE BOOL "" FORCE)
-set(TRG_LAUNCHER_FETCH_DEPS OFF CACHE BOOL "" FORCE)
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../third_party/trg-launcher trg-launcher)
-# The launcher library is written for C++17 (in C++20 and later, u8string() is
-# a different type, which breaks its Linux code paths).
-set_target_properties(trg_launcher PROPERTIES CXX_STANDARD 17)
-
-# Sources
-set(SOUTHPARKTD_SOURCES
-    src/main.cpp
-    src/stubs.cpp
-    src/profile_fix.cpp
-    src/null_trace.cpp
-    src/fpe_guard.cpp
-    src/frame_stats.cpp
-    src/sampler.cpp
+# Hooks and host code. OBJECT, never STATIC: an archive drops the strong hook
+# symbols because the generated code already defines the weak ones.
+set(SPTD_HOST_SOURCES
     src/settings.cpp
-    src/input_remap.cpp
-    src/launcher.cpp
-    src/platform.cpp
-    src/stfs.cpp
-    src/art.cpp
-    src/overlay.cpp
-    src/toast.cpp
-    src/updater.cpp
+    src/paths.cpp
+    src/hooks_input.cpp
+    src/hooks_frame.cpp
+    src/profile_fix.cpp
+    src/launcher_link.cpp
+    src/shader_prepare.cpp
+    src/addons.cpp
+    src/achievement_chime.cpp
+    src/recomp_achievements.cpp
 )
-
-# Developer-only tracing hooks (never in release builds): -DSPTD_DEV_TOOLS=ON.
-option(SPTD_DEV_TOOLS "Build developer tracing hooks" OFF)
-if(SPTD_DEV_TOOLS)
-    list(APPEND SOUTHPARKTD_SOURCES src/dev_trace.cpp)
+add_library(south_park_td_common OBJECT ${SPTD_HOST_SOURCES})
+rexglue_setup_host_library(south_park_td_common)
+# Recomp Achievements (recomp_achievements.cpp), when its SDK is there: git submodule third_party/rl-achievements.
+set(_rl_ach "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/rl-achievements/sdk")
+if(EXISTS "${_rl_ach}/CMakeLists.txt")
+  enable_language(C)
+  add_subdirectory("${_rl_ach}" rl_achievements EXCLUDE_FROM_ALL)
+  target_link_libraries(south_park_td_common PRIVATE rl_achievements)
+  target_compile_definitions(south_park_td_common PRIVATE SPTD_RECOMP_ACHIEVEMENTS=1)
+else()
+  target_compile_definitions(south_park_td_common PRIVATE SPTD_RECOMP_ACHIEVEMENTS=0)
 endif()
+# SDL3 is the SDK's own (SDL3.dll / libSDL3.so ship with it): the achievement chime's sound on Linux, and hiding the
+# window of the shader warm-up (shader_prepare.cpp).
+if(TARGET SDL3::SDL3-shared)
+  target_link_libraries(south_park_td_common PRIVATE SDL3::SDL3-shared)
+elseif(TARGET SDL3::SDL3)
+  target_link_libraries(south_park_td_common PRIVATE SDL3::SDL3)
+else()
+  message(FATAL_ERROR "The SDK's SDL3 target is missing")
+endif()
+target_compile_definitions(south_park_td_common PRIVATE SPTD_VERSION="${PROJECT_VERSION}"
+  SPTD_DEV_AIDS=$<CONFIG:RelWithDebInfo>)  # test aids (SPTD_DEV_INPUT, SPTD_DUMP_IMAGE) in test builds only
 
 if(WIN32)
-    enable_language(RC)
-    list(APPEND SOUTHPARKTD_SOURCES src/app.rc)  # the .exe icon
-    add_executable(south_park_td WIN32 ${SOUTHPARKTD_SOURCES})
+  add_executable(south_park_td WIN32 src/main.cpp src/game.rc)
 else()
-    add_executable(south_park_td ${SOUTHPARKTD_SOURCES})
+  add_executable(south_park_td src/main.cpp)
+  # Libraries shipped beside the program (AppImage, tarball, RecompLauncher's unpacked folder).
+  set_target_properties(south_park_td PROPERTIES BUILD_RPATH "$ORIGIN;$ORIGIN/lib" INSTALL_RPATH "$ORIGIN;$ORIGIN/lib")
 endif()
-
-rexglue_setup_target(south_park_td GPU_PLUGINS xenos)
-target_link_libraries(south_park_td PRIVATE trg::launcher)
-# The launcher's updater compares this with the latest GitHub release tag.
-target_compile_definitions(south_park_td PRIVATE SPTD_VERSION="${PROJECT_VERSION}")
-if(SPTD_DEV_TOOLS)
-    target_compile_definitions(south_park_td PRIVATE SPTD_DEV_TOOLS)
+# south_park_td_game: the launcher is south_park_td (launcher/CMakeLists.txt), the name players start.
+set_target_properties(south_park_td PROPERTIES OUTPUT_NAME south_park_td_game)
+rexglue_setup_target(south_park_td)
+# The title uses Win32 SEH (generate_exception_handlers): the recompiled code needs <excpt.h> (src/seh_prelude.h).
+if(WIN32 AND TARGET south_park_td_recompiled)  # made by rexglue_setup_target
+  target_compile_options(south_park_td_recompiled PRIVATE "SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/src/seh_prelude.h\"")
 endif()
-
-# SEH macros for the generated code (src/seh_prelude.h explains).
-target_compile_options(south_park_td_recomp PRIVATE
-    "SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/src/seh_prelude.h\"")
+target_link_libraries(south_park_td PRIVATE south_park_td_common)
+target_compile_definitions(south_park_td PRIVATE SPTD_VERSION="${PROJECT_VERSION}" SPTD_DEV_AIDS=$<CONFIG:RelWithDebInfo>)
+string(REPLACE "." "," _sptd_commas "${PROJECT_VERSION}")
+if(WIN32)
+  set_source_files_properties(src/game.rc PROPERTIES COMPILE_DEFINITIONS "SPTD_VERSION_COMMAS=${_sptd_commas},0")
+  # Built like ordinary release software, as antivirus scanners expect (NOTES.md, Antivirus): a PE checksum, a
+  # CodeView record naming the PDB (not shipped) and shadow stack compatible. No /guard:cf here: it would check
+  # every indirect call of the recompiled code.
+  target_link_options(south_park_td PRIVATE "LINKER:/RELEASE" "LINKER:/DEBUG" "LINKER:/PDBALTPATH:%_PDB%"
+                      "LINKER:/CETCOMPAT")
+endif()

@@ -1,0 +1,29 @@
+#include <winver.h>
+
+1 ICON "../../launcher/src/icon.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION SPTD_VERSION_COMMAS
+PRODUCTVERSION SPTD_VERSION_COMMAS
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "080904B0"
+    BEGIN
+      VALUE "CompanyName", "TekRantGaming"
+      VALUE "FileDescription", "South Park: Let's Go Tower Defense Play! Recompiled"
+      VALUE "FileVersion", SPTD_VERSION
+      VALUE "ProductName", "South Park: Let's Go Tower Defense Play! Recompiled"
+      VALUE "ProductVersion", SPTD_VERSION
+      VALUE "InternalName", "south_park_td_game"
+      VALUE "LegalCopyright", "Copyright (C) 2026 TekRantGaming. South Park: Let's Go Tower Defense Play! (C) 2009 Microsoft Game Studios."
+      VALUE "OriginalFilename", "south_park_td_game.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0809, 1200
+  END
+END
