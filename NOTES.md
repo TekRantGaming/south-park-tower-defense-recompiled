@@ -160,6 +160,12 @@ The game's Xbox LIVE mode (4 players, host and peers, VDP game socket on port 10
 - `transport_direct.cpp`: UDP (default port 27090, the next of 8 when taken), `SPTD` packets: hello, find, advert,
   data, ping. Peers relay through the host. `--sptd.online_join=host[:port]` asks that host for its game and
   joins it as an invite.
+- The launcher (TRG Launcher, `launcher/src/project.cpp`): an Online section of the game's settings
+  (`GameInfo::sections`, trg-launcher branch `sptd-0.2.1-online`) writes `sptd_online`, `sptd_online_name`,
+  `sptd_online_port` and `sptd_online_lan`; its Join a game by address row starts the game with
+  `--sptd_online_join=<address>` and keeps the last address in the launcher's own settings (`sptd_join_address`).
+- Packaging: `steam_api64.dll` goes in the Windows zip with the game's DLLs; `tools/linux/build_appimage.sh` copies
+  `libsteam_api.so` from beside the game.
 
 Lessons (each one cost a session):
 

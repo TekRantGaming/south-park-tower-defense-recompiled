@@ -268,10 +268,10 @@ A few v0.1.0 options are gone: the 2x MSAA switch, the Full game / Trial switch 
 
 ### Playing online
 
-**Xbox LIVE Game** works again: co-op for up to 4 players. It connects in one of two ways (setting `sptd_online` in `south_park_td.toml`, or **Online** under RecompLauncher's settings):
+**Xbox LIVE Game** works again: co-op for up to 4 players. It connects in one of two ways, chosen under **Online** in the game's settings in the launcher (or RecompLauncher's settings, or `sptd_online` in `south_park_td.toml`):
 
 - **Steam** (used by Auto when Steam is running): your Steam name is your gamertag. Host with **Create New Game**; friends join through a Steam invite, **Join Game** in their friends list, or **Quick Match** / **Search for Game**, which list Steam games of this port and version. Steam shows you as playing Spacewar (app 480), the usual way for ports without their own Steam page.
-- **Direct IP** (used by Auto without Steam): UDP port 27090. Games on your own network show up in **Quick Match** and **Search for Game**. To join over the internet, the host forwards UDP port 27090 on their router, and you start the game with `--sptd.online_join=<host address>` (add `:port` for another port); the game takes you to the host's lobby as if you had accepted an invite. Set your name with `sptd_online_name`.
+- **Direct IP** (used by Auto without Steam): UDP port 27090. Games on your own network show up in **Quick Match** and **Search for Game**. To join over the internet, the host forwards UDP port 27090 on their router, and you press **Join a game by address** under **Online** in the launcher and type their address (add `:port` for another port); the game starts and takes you to the host's lobby as if you had accepted an invite. Without the launcher, start the game with `--sptd.online_join=<host address>`. Your name in direct games and the port are under **Online** too (`sptd_online_name`, `sptd_online_port`).
 
 Everyone needs the same version of the port. Set `sptd_online = "off"` to keep Xbox LIVE Game signed out.
 
