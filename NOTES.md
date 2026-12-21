@@ -218,5 +218,8 @@ link (each copy sets its own, so both directions suffer), and `wire=2` makes it 
   game shows black for ~30 s at start); the first version captured a black frame at 20 s.
 - On the game-mode screen, the locked "HARD" entry draws with garbled letters; not yet checked against a console.
 - Online: tested on one PC (2 and 4 copies over direct UDP, also through `SPTD_NET_SIM`; joining by address from
-  the launcher; the release exe joining on a hidden desktop; Steam init, lobby and lobby list). Two PCs, NAT, and
-  Steam invites between two accounts are untested. The Linux build of this version has not been compiled.
+  the launcher; the release exe joining on a hidden desktop; Steam init, lobby and lobby list) and between this
+  PC and the Ally (Bazzite, Wi-Fi LAN; `tools/linux/ally/sptdrun.sh join|host|steam`): the Linux release joining by
+  address and playing, three players with the Ally and a second PC copy on the direct path, the Ally hosting (the
+  `sptd-linux-relwithdebinfo` test build) found by the PC's Quick Match, and a Steam lobby on Linux. NAT over the
+  internet and Steam invites between two accounts are untested (one Steam account on both machines).

@@ -3,6 +3,10 @@
 #   sptdrun.sh rl-prepare            the tarball as RecompLauncher runs it: --prepare with the files in ~/south_park_td-test/files
 #   sptdrun.sh rl-play <seconds>     the same install: --play, muted, stopped after <seconds>
 #   sptdrun.sh appimage <seconds>    the AppImage as a player starts it (portable folder beside it), launcher screenshot
+#   sptdrun.sh join <address> <seconds> [name]   online: the release game joins the direct game at <address>
+#   sptdrun.sh steam <seconds>      online: the release game with Steam (init, overlay, invites listener)
+#   sptdrun.sh host <seconds> <input> [mode] [name]   online: the test build in ~/south_park_td-test/testbuild
+#                                   (sptd-linux-relwithdebinfo, stripped) with SPTD_DEV_INPUT=<input> hosts a game
 #   sptdrun.sh stop | status
 # Bazzite ends processes started over ssh when the connection closes, so runs are a systemd user unit (south_park_td-test)
 # with the desktop session's environment (plasmashell's). No xdotool or ydotool (KWin would ask the player).
@@ -28,7 +32,7 @@ wait_unit() {  # <max seconds>
   for i in $(seq 1 "$1"); do systemctl --user is-active --quiet south_park_td-test || return 0; sleep 1; done; return 1
 }
 stop_unit() {
-  pkill -TERM -f 'usr/bin/south_park_td(_game)?( |$)' 2>/dev/null
+  pkill -TERM -f '(usr/bin|testbuild)/south_park_td(_game)?( |$)' 2>/dev/null
   wait_unit 15 || systemctl --user stop south_park_td-test
 }
 mkdir -p "$T/xdg"
@@ -53,6 +57,25 @@ appimage)
   wait_unit "${1:-60}" || stop_unit
   cat "$T/ai.txt" | tail -5; find "$T/ai" -maxdepth 3 | sed "s|$T/||" | head -20
   echo "xdg folders (should be empty):"; find "$T/xdg" -mindepth 1 | head ;;
+join|steam)  # the game alone from the unpacked tarball, with the game files in $F/base as they are
+  [ -x "$T/rl/SouthParkTD/usr/bin/south_park_td_game" ] || { rm -rf "$T/rl"; mkdir -p "$T/rl"; tar -C "$T/rl" -xJf "$T"/SouthParkTD-*-linux-x86_64.tar.xz; }
+  B=$T/rl/SouthParkTD/usr/bin; D=$T/$cmd; mkdir -p "$D"; rm -rf "$D/logs"; : > "$T/$cmd.txt"
+  if [ "$cmd" = join ]; then
+    online=(--sptd.online=direct "--sptd.online_join=$1" "--sptd.online_name=${3:-ALLY}"); secs=${2:-60}
+  else
+    online=(--sptd.online=steam); secs=${1:-40}
+  fi
+  run_unit "$D" "$T/$cmd.txt" -- "$B/south_park_td_game" "--app.root=$D" "--game_data_root=$F/base" --ui.fullscreen=false \
+    --apu.mute=true "${online[@]}"
+  sleep "$secs"; stop_unit
+  grep -h "SPTD online\|E core\|crash" "$D"/logs/*.log | cut -c25- | grep -v "answering" | head -40 ;;
+host)
+  D=$T/host; mkdir -p "$D"; rm -rf "$D/logs"; : > "$T/host.txt"
+  run_unit "$D" "$T/host.txt" "SPTD_DEV_INPUT=$2" -- "$T/testbuild/south_park_td_game" "--app.root=$D" \
+    "--game_data_root=$F/base" --ui.fullscreen=false --apu.mute=true "--sptd.online=${3:-direct}" \
+    "--sptd.online_name=${4:-ALLYHOST}"
+  sleep "${1:-200}"; stop_unit
+  grep -h "SPTD online\|E core\|crash" "$D"/logs/*.log | cut -c25- | grep -v "answering" | head -40 ;;
 stop) stop_unit ;;
 status) systemctl --user status south_park_td-test --no-pager 2>&1 | head -5 ;;
 esac

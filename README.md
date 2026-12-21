@@ -289,7 +289,7 @@ Set `sptd_online = "off"` to keep Xbox LIVE Game signed out.
 
 ### Known issues
 
-- Online play has been tested on one PC: four copies over direct IP (also through a simulated bad connection with lost, late and doubled packets) and Steam on one account. Games between two PCs, and Steam invites between two Steam accounts, are built to Steam's and Windows' rules but haven't been tried; please report anything that goes wrong.
+- Online play has been tested over direct IP between a Windows PC and a Linux handheld on one home network (each hosting, joining by address and by Quick Match, three players in one game), with four copies on one PC (also through a simulated bad connection with lost, late and doubled packets), and with Steam lobbies on Windows and Linux on one account. Games over the internet (through routers) and Steam invites between two Steam accounts are built to Steam's and the networks' rules but haven't been tried; please report anything that goes wrong.
 
 ### Updates
 

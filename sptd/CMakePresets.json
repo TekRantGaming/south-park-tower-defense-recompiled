@@ -35,11 +35,13 @@
         },
         { "name": "sptd-relwithdebinfo", "inherits": "win-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } },
         { "name": "sptd-release", "inherits": "win-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
-        { "name": "sptd-linux-release", "inherits": "linux-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } }
+        { "name": "sptd-linux-release", "inherits": "linux-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
+        { "name": "sptd-linux-relwithdebinfo", "inherits": "linux-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } }
     ],
     "buildPresets": [
         { "name": "sptd-relwithdebinfo", "configurePreset": "sptd-relwithdebinfo" },
         { "name": "sptd-release", "configurePreset": "sptd-release" },
-        { "name": "sptd-linux-release", "configurePreset": "sptd-linux-release" }
+        { "name": "sptd-linux-release", "configurePreset": "sptd-linux-release" },
+        { "name": "sptd-linux-relwithdebinfo", "configurePreset": "sptd-linux-relwithdebinfo" }
     ]
 }

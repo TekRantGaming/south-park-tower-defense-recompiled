@@ -131,7 +131,7 @@ if find "$APPDIR" \( -iname '*.xex' -o -iname '*.xexp' -o -iname '*.blk' -o -ina
   echo "error: files from the game are in the AppDir (above)" >&2
   exit 1
 fi
-if grep -qa 'SPTD_DEV_INPUT\|SPTD_DUMP_IMAGE' "$APPDIR/usr/bin/south_park_td_game"; then
+if grep -qa 'SPTD_DEV_INPUT\|SPTD_DUMP_IMAGE\|SPTD_NET_SIM' "$APPDIR/usr/bin/south_park_td_game"; then
   echo "error: the game has the test aids: build the release preset" >&2
   exit 1
 fi
