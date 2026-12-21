@@ -1,7 +1,7 @@
 # Makes one Windows version of South Park: Let's Go Tower Defense Play! Recompiled, laid out as its two GitHub releases serve it.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\make_release.ps1 -Version 2.0.0
-#   powershell -ExecutionPolicy Bypass -File tools\make_release.ps1 -Version 2.0.1 -Earlier 2.0.0
+#   powershell -ExecutionPolicy Bypass -File tools\make_release.ps1 -Version 2.1.0 -Earlier 2.0.0
 #
 # Build first: sptd\build.bat sptd-release and launcher\build.bat. Writes dist\v<Version>\:
 #   SouthParkTD-v<Version>-windows-x64.zip     the players' release (tag v<Version>): the portable launcher with

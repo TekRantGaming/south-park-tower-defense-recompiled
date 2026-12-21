@@ -2,7 +2,7 @@
 
 <img src="docs/images/banner.jpg" alt="South Park: Let's Go Tower Defense Play! PC Port" width="100%">
 
-## Version 2.0 is out now
+## Version 2.1 is out now: online co-op
 
 </div>
 
@@ -10,7 +10,7 @@
 
 ### South Park: Let's Go Tower Defense Play! on PC, running natively, with the launcher and options of a modern PC release.
 
-**Version 2.0.0.** For Windows and Linux, with a new launcher made for a controller, both add-on packs, shaders built on your PC, and everything kept in one folder.
+**Version 2.1.0.** For Windows and Linux, now with online co-op for up to four players over Steam or direct IP, a launcher made for a controller, both add-on packs, shaders built on your PC, and everything kept in one folder.
 
 [<img src="https://img.shields.io/badge/Download-Windows%20x64-f5a01a?style=for-the-badge&logo=windows&logoColor=white&labelColor=1a1210" alt="Download for Windows" height="44">](https://github.com/TekRantGaming/south-park-tower-defense-recompiled/releases/latest)
 &nbsp;
@@ -322,10 +322,12 @@ cd south-park-tower-defense-recompiled
 .\setup.ps1 -Package "<path to your 58410931 package>"   # downloads the SDK, unpacks your package, translates the code
 sptd\build.bat sptd-release                               # the game
 launcher\build.bat Release                                # the launcher
-.\tools\make_release.ps1 -Version 2.0.0                   # the release zips in dist\v2.0.0
+.\tools\make_release.ps1 -Version 2.1.0 -Earlier 2.0.0    # the release zips in dist\v2.1.0
 ```
 
-For Linux, in Linux or WSL (Ubuntu 24.04, with `clang-20`, `cmake`, `ninja-build`, `curl` and `unzip`) after `setup.ps1`: `tools/linux/build_linux.sh` (it downloads the Linux SDK the first time), then `tools/linux/build_appimage.sh 2.0.0 <appimagetool>`.
+For Linux, in Linux or WSL (Ubuntu 24.04, with `clang-20`, `cmake`, `ninja-build`, `curl` and `unzip`) after `setup.ps1`: `tools/linux/build_linux.sh` (it downloads the Linux SDK the first time), then `tools/linux/build_appimage.sh 2.1.0 <appimagetool>`.
+
+`-Earlier 2.0.0` needs the v2.0.0 release's two package zips (from the `packages-v2.0.0` release) in `dist\v2.0.0\packages`: the update then removes the files earlier versions shipped that 2.1.0 doesn't.
 
 The game builds into `sptd\out\build\sptd-release` and the launcher into `launcher\build`.
 

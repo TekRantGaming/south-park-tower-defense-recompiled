@@ -3,7 +3,7 @@
 # project (../launcher) that installs the player's files and starts this program.
 
 cmake_minimum_required(VERSION 3.25)
-project(south_park_td VERSION 2.0.0 LANGUAGES CXX)
+project(south_park_td VERSION 2.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
