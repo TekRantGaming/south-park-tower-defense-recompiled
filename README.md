@@ -247,6 +247,7 @@ The game runs one step per frame at the console's 60 Hz, so there is deliberatel
 - **Online play**: **Auto** (Steam when it's running, else direct IP), **Steam**, **Direct IP** or **Off**
 - **Your name** in direct games, the **port**, and whether **games on your network** show up
 - **Join a game by address**: type the host's address and the game starts straight into their lobby
+- How to host and join, and what each way needs: the **[online play guide](docs/online-play.md)**
 
 </td>
 <td width="55%"><img src="docs/images/v2/online.jpg" alt="Online settings"></td>
@@ -287,24 +288,15 @@ A few v0.1.0 options are gone: the 2x MSAA switch, the Full game / Trial switch 
 
 ### Playing online
 
-**Xbox LIVE Game** works again: co-op for up to 4 players. It connects in one of two ways, chosen under **Online** in the game's settings in the launcher (or RecompLauncher's settings, or `sptd_online` in `south_park_td.toml`). Windows and Linux (Steam Deck too) play together. Steam players only meet Steam players and direct players only direct ones, so everyone in a game picks the same way.
+**Xbox LIVE Game** works again: online co-op for up to 4 players, from the game's own menus. Windows and Linux (Steam Deck too) play together. Choose how you connect under **Online** in the game's settings in the launcher.
 
-- **Steam** (used by Auto when Steam is running): your Steam name is your gamertag, and nothing needs setting up on your router. Host with **Create New Game**; friends join through a Steam invite, **Join Game** in their friends list, or **Quick Match** / **Search for Game**, which list the Steam games of this port. Steam shows you as playing Spacewar (app 480), the usual way for ports without their own Steam page.
-- **Direct IP** (used by Auto without Steam): UDP port 27090. Games on your own network show up in **Quick Match** and **Search for Game**. To join over the internet, the host sets **Online play** to **Direct IP**, forwards UDP port 27090 on their router to their PC and waits in their lobby; you press **Join a game by address** under **Online** in the launcher and type their address (add `:port` for another port). The game starts and takes you to the host's lobby as if you had accepted an invite. Without the launcher, start the game with `--sptd.online_join=<host address>`. Your name in direct games and the port are under **Online** too (`sptd_online_name`, `sptd_online_port`).
+> [!TIP]
+> **[Read the online play guide](docs/online-play.md)** for step-by-step hosting and joining, the requirements of each way, and what to do if you can't connect.
 
-Set `sptd_online = "off"` to keep Xbox LIVE Game signed out.
+- **Steam** (used by **Auto** when Steam is running): your Steam name is your gamertag, and nothing needs setting up on your router. Host with **Create New Game**; friends join through a Steam invite, **Join Game** on your name in their friends list, or **Quick Match**. For invites from inside the game, Steam's overlay is needed: **add the port to your Steam library with the launcher's Add to Steam button** and start it from Steam. Steam shows you as playing Spacewar (app 480), the usual way for ports without their own Steam page.
+- **Direct IP** (used by **Auto** without Steam): on your own network, the host's game shows up in **Quick Match** by itself. Over the internet, friends press **Join a game by address** in the launcher, and the **host** needs **Online play** set to **Direct IP**, **UDP port 27090 forwarded** on their router to their PC, the game **allowed through their firewall**, and an internet connection that can be reached from outside (not CGNAT or a VPN). We can't help with router or firewall setup, so if that's a problem, use Steam.
 
-<details>
-<summary><b>If you can't connect</b></summary>
-
-- **Steam invites:** start the game first, then accept the invite or use **Join Game**. If Steam starts "Spacewar" instead, close it, start the port, and accept again. If the in-game invite button says the overlay isn't available, invite from your Steam friends list: right-click a friend, **Invite to Game**.
-- **"No answer from ..."** (joining by address): the host isn't reachable yet. The game keeps trying for two minutes, so the host can still open their lobby. Check the address and port, that the host is waiting in their lobby with **Online play** set to **Direct IP**, and that UDP port 27090 is forwarded on the host's router to their PC. On the same network, use the host's local address (`192.168.x.x`) or just **Quick Match**.
-- **Firewall:** the first time a game is hosted, Windows asks whether to let it through the firewall: tick both private and public networks, or the host can't be reached. To fix it later, open **Allow an app through Windows Firewall** and tick both boxes for `south_park_td_game.exe`. Joining needs no firewall change.
-- **Some internet connections can't host direct games:** mobile data, many satellite and some fibre connections share one address between customers (CGNAT), so nothing can be forwarded. A VPN in the way does the same. Use Steam, or let a player with a normal connection host.
-- **"This game is a different version":** a player's port is too old or too new to play with yours. Update both to the latest release.
-- Direct games use IPv4 addresses (`203.0.113.5`) or names (`myhost.example.net`); IPv6 addresses aren't supported.
-
-</details>
+Everyone in a game uses the same way (all Steam, or all Direct IP) and the same version of the port.
 
 ### Known issues
 
