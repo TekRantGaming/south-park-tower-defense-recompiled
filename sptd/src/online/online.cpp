@@ -1,6 +1,7 @@
 #include "online.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -20,10 +21,26 @@ std::unique_ptr<Transport> g_transport;
 Network g_network = Network::Off;
 Identity g_self;
 
+NoticeFn g_notice;
+std::mutex g_notice_mutex;
+
+std::string Trimmed(std::string s) {
+  const char* space = " \t\r\n";
+  s.erase(0, s.find_first_not_of(space));
+  s.erase(s.find_last_not_of(space) + 1);
+  return s;
+}
+
 Network Wanted() {
   const std::string mode = Settings().online.Get();
   if (mode == "off") return Network::Off;
   if (mode == "direct") return Network::Direct;
+  // A direct address to join (the launcher's Join a game by address, --sptd.online_join): a direct game, whether or
+  // not Steam runs.
+  if (!Trimmed(Settings().online_join.Get()).empty()) {
+    REXLOG_INFO("SPTD online: an address to join was given, so this is a direct (IP) game");
+    return Network::Direct;
+  }
   return Network::Steam;  // "steam" and "auto" try Steam first
 }
 
@@ -45,7 +62,7 @@ void Start() {
     REXLOG_INFO("SPTD online: off (setting online=off); the Xbox LIVE menu stays offline");
     return;
   }
-  TransportSinks sinks{&router::Receive, &router::PeerLost, &router::Join};
+  TransportSinks sinks{&router::Receive, &router::PeerLost, &router::Join, &router::Tick};
   std::string why;
   if (wanted == Network::Steam) {
     g_transport = StartSteam(sinks, g_self, why);
@@ -72,19 +89,48 @@ void Start() {
   router::Started();
 }
 
+// The transport is shut down but kept (the process is ending): a game thread or a search still holding it calls a
+// stopped transport, never a freed one. Each transport answers calls after Shutdown without touching the network.
 void Stop() {
-  std::unique_ptr<Transport> transport;
+  Transport* transport = nullptr;
   {
     std::lock_guard lock(g_mutex);
-    transport = std::move(g_transport);
+    transport = g_transport.get();
     g_network = Network::Off;
   }
   if (transport) transport->Shutdown();
 }
 
+void SetNoticeHandler(NoticeFn fn) {
+  std::lock_guard lock(g_notice_mutex);
+  g_notice = std::move(fn);
+}
+
+void Notice(const std::string& heading, const std::string& body) {
+  REXLOG_WARN("SPTD online: {}: {}", heading, body);
+  NoticeFn fn;
+  {
+    std::lock_guard lock(g_notice_mutex);
+    fn = g_notice;
+  }
+  if (fn) fn(heading, body);
+}
+
+void ClearNotice() {
+  NoticeFn fn;
+  {
+    std::lock_guard lock(g_notice_mutex);
+    fn = g_notice;
+  }
+  if (fn) fn("", "");
+}
+
 Network Active() { return g_network; }
 const Identity& Self() { return g_self; }
-Transport* ActiveTransport() { return g_transport.get(); }
+Transport* ActiveTransport() {
+  std::lock_guard lock(g_mutex);
+  return g_transport.get();
+}
 
 std::vector<uint8_t> EncodeAdvert(const Advert& a) {
   std::vector<uint8_t> out(16);
@@ -121,14 +167,22 @@ bool DecodeAdvert(const uint8_t* p, size_t size, Advert& a) {
   return a.session.size() == 60;
 }
 
-std::string Fingerprint() { return std::string("sptd-") + SPTD_VERSION + "-net1"; }
+// The network protocol, not the release: players on different releases of the port see and join each other while
+// this stays the same. Change it (and the direct transport's kWire) only when the messages between players change.
+std::string Fingerprint() { return "sptd-net1"; }
 
-std::string CleanName(const std::string& name) {
+std::string CleanName(const std::string& name, uint64_t id) {
   std::string out;
   for (char c : name)
     if (c >= 0x20 && c < 0x7F && out.size() < 15) out += c;
   while (!out.empty() && out.back() == ' ') out.pop_back();
-  return out.empty() ? "Player" : out;
+  while (!out.empty() && out.front() == ' ') out.erase(out.begin());
+  if (!out.empty()) return out;
+  // A name in letters the game cannot draw (Cyrillic, Japanese...): told apart by the end of the player's id.
+  if (!id) return "Player";
+  char tail[16];
+  std::snprintf(tail, sizeof(tail), "Player %04X", unsigned(id & 0xFFFF));
+  return tail;
 }
 
 uint64_t XuidForPeer(uint64_t peer) { return kOnlineXuidPrefix | (peer & 0x0000FFFFFFFFFFFFull); }

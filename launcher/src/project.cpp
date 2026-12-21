@@ -281,7 +281,8 @@ trg::launcher3::ProjectConfig SouthParkTd() {
   game.sections = {{"Online", {
       {Kind::kChoice, "sptd_online", "Online play",
        "How the game's Xbox LIVE menu plays online. Auto uses Steam when Steam is running, else direct (IP) games. "
-       "Off: offline only. Used from the next start.",
+       "Steam players only meet Steam players, and direct players direct ones. Off: offline only. Used from the "
+       "next start.",
        "auto", {{"auto", "Auto"}, {"steam", "Steam"}, {"direct", "Direct IP"}, {"off", "Off"}}},
       {Kind::kText, "sptd_online_name", "Name in direct games",
        "Your name in direct (IP) games, up to 15 letters. Empty: your Windows user name. Steam games use your Steam "
@@ -293,7 +294,9 @@ trg::launcher3::ProjectConfig SouthParkTd() {
        "Shows direct games on your own network in the game's Quick Match and Search for Game.", "true"},
       {Kind::kLaunch, "sptd_join_address", "Join a game by address",
        "Type the host's address (add :port for another port) and the game starts, then takes you to their lobby as "
-       "if you had accepted an invite.", "", {}, 0, 100, "", "--sptd_online_join="},
+       "if you had accepted an invite. The host plays with Online play set to Direct IP (or Auto without Steam), "
+       "waits in their lobby, and over the internet forwards their UDP port.", "", {}, 0, 100, "",
+       "--sptd_online_join="},
   }}};
   game.prepares_shaders = true;
   // Built on the player's PC (nothing of the game ships): the game plays a short walk through its menus into the

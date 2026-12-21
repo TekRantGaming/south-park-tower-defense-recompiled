@@ -23,6 +23,7 @@ set(SPTD_HOST_SOURCES
     src/shader_prepare.cpp
     src/addons.cpp
     src/achievement_chime.cpp
+    src/online_notice.cpp
     src/recomp_achievements.cpp
     src/test_window.cpp
     src/online/sdk_forward.cpp
@@ -75,7 +76,9 @@ else()
   message(STATUS "No Steamworks SDK in ${SPTD_STEAMWORKS}: online co-op is direct UDP only")
 endif()
 if(WIN32)
-  target_link_libraries(south_park_td_common PRIVATE ws2_32)
+  target_link_libraries(south_park_td_common PRIVATE ws2_32 iphlpapi)  # iphlpapi: each adapter's LAN broadcast
+else()
+  target_link_libraries(south_park_td_common PRIVATE ${CMAKE_DL_LIBS})  # dlopen of libsteam_api.so (glibc < 2.34)
 endif()
 target_compile_definitions(south_park_td_common PRIVATE SPTD_VERSION="${PROJECT_VERSION}"
   SPTD_DEV_AIDS=$<CONFIG:RelWithDebInfo>)  # test aids (SPTD_DEV_INPUT, SPTD_DUMP_IMAGE) in test builds only

@@ -6,10 +6,15 @@
 //
 //   - each player has an XNADDR that carries their peer id (the SteamID, or the direct id), so the same XNADDR names
 //     the same player on every PC; each PC gives the peers it meets its own 10.x.y.z address;
-//   - a datagram the game sends to a peer's address goes over the transport as [Frame::Game][from port][to port][data]
-//     (all of the WSABUFs, so VDP's length prefix travels as the game wrote it) and lands in the socket bound to that
-//     port on the peer's PC, with the sender's address as the source (the playbook's chapter 15: a reply goes back to
-//     where the game sent);
+//   - a datagram the game sends to a peer's address goes over the transport as [Frame::Game][sequence][run][from port]
+//     [to port][data] (all of the WSABUFs, so VDP's length prefix travels as the game wrote it) and lands in the socket
+//     bound to that port on the peer's PC, with the sender's address as the source (the playbook's chapter 15: a
+//     reply goes back to where the game sent);
+//   - in the order it was sent, with no gaps when it can be helped: the game's protocol was made for Xbox LIVE and
+//     drops a joining player's connection when its packets cross or one goes missing (807A1002: the host sends a
+//     joining player several at once). A datagram that arrives ahead of its turn waits (up to kHoldMs) for the ones
+//     before it, then all go to the game in order; only one that never comes leaves a gap. Late copies and second
+//     copies are dropped. `run` is random per start of the game, so a peer who restarts starts a new sequence;
 //   - QoS lookups are answered at once, with the host's XNetQosListen data from its advert and the transport's ping.
 //
 // With online=off (or no network) every call is forwarded to the SDK as before.
@@ -26,6 +31,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -87,6 +93,29 @@ std::map<uint32_t, uint64_t> g_address_peer;
 
 std::vector<uint8_t> g_qos_listen;
 std::map<uint64_t, std::vector<uint8_t>> g_qos_of_host;
+
+// Ordering (see the top): what each peer is sent next, and what each peer's packets wait for. Under g_order_mutex,
+// which is taken before g_mutex.
+constexpr auto kHold = std::chrono::milliseconds(100);
+struct Held {
+  std::chrono::steady_clock::time_point arrived;
+  std::vector<uint8_t> frame;  // [from port][to port][data]
+};
+struct Incoming {
+  uint32_t run = 0, next = 1;  // the run, and the sequence the game gets next
+  std::map<uint32_t, Held> held;
+  uint64_t late = 0, gaps = 0;
+};
+std::mutex g_order_mutex;
+std::map<uint64_t, uint32_t> g_next_sequence;
+std::map<uint64_t, Incoming> g_incoming;
+std::atomic<bool> g_any_held{false};
+const uint32_t g_run = [] {
+  uint32_t r = 0;
+  std::random_device device;
+  while (!r) r = device();
+  return r;
+}();
 
 thread_local uint32_t t_error = 0;
 
@@ -240,8 +269,9 @@ std::vector<uint8_t> QosListenData() {
 
 // --- datagrams from the transport --------------------------------------------------------------------------------
 
-void Deliver(uint64_t from, const uint8_t* data, size_t size) {
-  if (size < 4 || rex::app::IsShutdownRequested()) return;  // closing: the title's memory is about to go
+// One datagram ([from port][to port][data]) to the socket on its port; under g_order_mutex for a peer's.
+void DeliverNow(uint64_t from, const uint8_t* data, size_t size) {
+  if (size < 4) return;
   Datagram d;
   d.from_port = guest::Get16(data);
   const uint16_t to_port = guest::Get16(data + 2);
@@ -252,6 +282,67 @@ void Deliver(uint64_t from, const uint8_t* data, size_t size) {
   auto it = g_ports.find(to_port);
   if (it != g_ports.end()) Queue(*it->second, std::move(d));
   else Trace("deliver: no socket on the port", to_port, 0, 0, 0);
+}
+
+namespace {
+
+// Under g_order_mutex: hands `in`'s waiting datagrams that are next in line to the game.
+void Release(uint64_t from, Incoming& in) {
+  while (!in.held.empty() && in.held.begin()->first == in.next) {
+    DeliverNow(from, in.held.begin()->second.frame.data(), in.held.begin()->second.frame.size());
+    in.held.erase(in.held.begin());
+    ++in.next;
+  }
+}
+
+}  // namespace
+
+void Deliver(uint64_t from, const uint8_t* data, size_t size) {
+  if (size < 12 || rex::app::IsShutdownRequested()) return;  // closing: the title's memory is about to go
+  if (from == Self().peer) return DeliverNow(from, data + 8, size - 8);
+  const uint32_t sequence = guest::Get32(data), run = guest::Get32(data + 4);
+  std::lock_guard lock(g_order_mutex);
+  Incoming& in = g_incoming[from];
+  if (in.run != run) {  // a new start of that peer's game (or the first word from it)
+    in = Incoming{};
+    in.run = run;
+  }
+  const int32_t ahead = int32_t(sequence - in.next);
+  if (ahead < 0 || in.held.count(sequence)) {
+    if (in.late++ % 500 == 0)
+      REXLOG_INFO("SPTD online: a packet from {:016X} came late or twice and was dropped ({} so far)", from, in.late);
+    return;
+  }
+  if (ahead == 0) {
+    DeliverNow(from, data + 8, size - 8);
+    ++in.next;
+  } else {
+    in.held[sequence] = Held{std::chrono::steady_clock::now(), std::vector<uint8_t>(data + 8, data + size)};
+    g_any_held = true;
+    if (in.held.size() > 64) {  // far behind: give up on the gap
+      in.next = in.held.begin()->first;
+      ++in.gaps;
+    }
+  }
+  Release(from, in);
+}
+
+void Tick() {
+  if (!g_any_held) return;
+  const auto now = std::chrono::steady_clock::now();
+  std::lock_guard lock(g_order_mutex);
+  bool any = false;
+  for (auto& [from, in] : g_incoming) {
+    if (in.held.empty()) continue;
+    if (now - in.held.begin()->second.arrived >= kHold) {  // the missing one is lost: on without it
+      if (in.gaps++ % 100 == 0)
+        REXLOG_INFO("SPTD online: a packet from {:016X} never came ({} so far)", from, in.gaps);
+      in.next = in.held.begin()->first;
+      Release(from, in);
+    }
+    any = any || !in.held.empty();
+  }
+  g_any_held = any;
 }
 
 void PeerLost(uint64_t peer) { REXLOG_INFO("SPTD online: lost the connection to peer {:016X}", peer); }
@@ -337,11 +428,12 @@ namespace {
 
 // Sends one datagram from a socket; under no lock.
 void SendDatagram(uint16_t from_port, uint32_t to_addr, uint16_t to_port, std::vector<uint8_t>&& payload) {
-  std::vector<uint8_t> frame(5 + payload.size());
+  std::vector<uint8_t> frame(13 + payload.size());
   frame[0] = uint8_t(Frame::Game);
-  guest::Put16(frame.data() + 1, from_port);
-  guest::Put16(frame.data() + 3, to_port);
-  std::memcpy(frame.data() + 5, payload.data(), payload.size());
+  guest::Put32(frame.data() + 5, g_run);
+  guest::Put16(frame.data() + 9, from_port);
+  guest::Put16(frame.data() + 11, to_port);
+  std::memcpy(frame.data() + 13, payload.data(), payload.size());
   const uint32_t self = SelfAddress();
   if (to_addr == self || to_addr == kLoopback) {
     Deliver(Self().peer, frame.data() + 1, frame.size() - 1);
@@ -350,6 +442,10 @@ void SendDatagram(uint16_t from_port, uint32_t to_addr, uint16_t to_port, std::v
   if (to_addr == kBroadcast) return;  // system link only; the LIVE mode never broadcasts
   const uint64_t peer = PeerOfAddress(to_addr);
   if (!peer) return;
+  {
+    std::lock_guard lock(g_order_mutex);
+    guest::Put32(frame.data() + 1, ++g_next_sequence[peer]);
+  }
   if (Transport* t = ActiveTransport()) t->Send(peer, frame.data(), frame.size(), false);
 }
 

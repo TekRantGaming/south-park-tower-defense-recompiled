@@ -50,6 +50,9 @@ class Transport {
   virtual bool Query(uint64_t host, Advert& out, int timeout_ms) = 0;
   // Called on the game's frame: e.g. opens the Steam overlay's invite dialog for the game's friends screen.
   virtual void ShowInviteUi() {}
+  // The host of the session this player joined (0: none, or hosting). Direct: the other players are reached through
+  // it. Set by sessions.cpp when the game creates and deletes the session it joins.
+  virtual void SetHost(uint64_t) {}
 
   virtual void Shutdown() = 0;
 };
@@ -63,6 +66,7 @@ struct TransportSinks {
   ReceiveFn receive;
   PeerLostFn lost;
   JoinFn join;
+  std::function<void()> tick;  // every turn of the transport's thread (at least every 20 ms)
 };
 
 // The transports; nullptr when unavailable (Steam not running, no steam_api, the port taken).
@@ -74,8 +78,9 @@ std::vector<uint8_t> EncodeAdvert(const Advert& advert);
 bool DecodeAdvert(const uint8_t* data, size_t size, Advert& out);
 // Games are only seen and joined by the same port build: "sptd-<version>-net<wire version>".
 std::string Fingerprint();
-// A name the game can draw: printable ASCII, at most 15 characters, never empty.
-std::string CleanName(const std::string& name);
+// A name the game can draw: printable ASCII, at most 15 characters, never empty ("Player 1A2B" from `id` when
+// nothing is left).
+std::string CleanName(const std::string& name, uint64_t id = 0);
 
 // The active transport (null when offline). Owned by online.cpp.
 Transport* ActiveTransport();

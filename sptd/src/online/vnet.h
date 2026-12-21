@@ -21,6 +21,8 @@ uint64_t PeerOfAddress(uint32_t address);
 
 // A game datagram from a peer (Frame::Game, already stripped of the frame byte).
 void Deliver(uint64_t from, const uint8_t* data, size_t size);
+// Often, from the transport's thread: lets go of datagrams that waited too long for a lost one (vnet.cpp, ordering).
+void Tick();
 void PeerLost(uint64_t peer);
 
 // The data the host gave XNetQosListen (the game's description of its session), for adverts.

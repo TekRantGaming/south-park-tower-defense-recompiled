@@ -343,12 +343,15 @@ bool Handle(PPCContext& ctx, uint32_t message, uint32_t args, uint32_t overlappe
       g_current_kid = Kid(s.info);
       Log(s.Host() ? "session created as host" : "session created to join", flags, uint32_t(s.nonce));
       if (s.Advertised()) Advertise(s);
+      if (Transport* t = ActiveTransport()) t->SetHost(s.Host() ? 0 : vnet::PeerOfXnAddr(s.info + 8));
       return true;
     }
     case 0xB0011: {  // XSessionDelete
       std::lock_guard lock(g_mutex);
-      if (auto it = g_sessions.find(guest::Load32(args)); it != g_sessions.end() && Kid(it->second.info) == g_current_kid)
+      if (auto it = g_sessions.find(guest::Load32(args)); it != g_sessions.end() && Kid(it->second.info) == g_current_kid) {
         g_current_kid = 0;
+        if (Transport* t = ActiveTransport()) t->SetHost(0);
+      }
       g_invite_pending = false;
       g_sessions.erase(guest::Load32(args));
       Readvertise();

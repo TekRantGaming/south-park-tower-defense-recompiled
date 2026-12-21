@@ -143,9 +143,10 @@ REX_EXTERN(__imp__sub_8249C4A0);
 REX_HOOK_RAW(sub_8249C4A0) {
   const bool trace = sptd::online::NetTraceEnabled();
   const uint32_t r3 = ctx.r3.u32, r4 = ctx.r4.u32, r5 = ctx.r5.u32, lr = uint32_t(ctx.lr), sp = ctx.r1.u32;
-  const uint32_t before = trace && r4 ? L32(base, r4 + 288) : 0;
+  const bool pointer = r4 >= 0x10000;  // r4 is not always a connection (1 seen: reading +288 crashed the trace)
+  const uint32_t before = trace && pointer ? L32(base, r4 + 288) : 0;
   __imp__sub_8249C4A0(ctx, base);
-  if (trace && r4) {
+  if (trace && pointer) {
     const uint32_t after = L32(base, r4 + 288);
     if ((after ^ before) & 0x800000)
       REXLOG_INFO("NET game 8249C4A0({:08X}, {:08X}, {:08X}) flags {:08X} -> {:08X} from {}", r3, r4, r5, before, after,

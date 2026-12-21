@@ -158,8 +158,19 @@ The game's Xbox LIVE mode (4 players, host and peers, VDP game socket on port 10
   callback dispatch, lobbies (`sptd_product` + `sptd_build` keys, the advert in hex chunks), rich presence
   `+connect_lobby`, SteamNetworkingMessages for packets. Same approach as King Kong Recompiled.
 - `transport_direct.cpp`: UDP (default port 27090, the next of 8 when taken), `SPTD` packets: hello, find, advert,
-  data, ping. Peers relay through the host. `--sptd.online_join=host[:port]` asks that host for its game and
-  joins it as an invite.
+  data, ping, version, intro, punch. Peers relay through the host; the host introduces each pair (at once when a
+  player says hello, and again when it relays for them) and a pair whose punches are answered both ways talks
+  directly, back to the relay after 5 quiet seconds. `--sptd.online_join=host[:port]` (which makes the game a
+  direct one even with Steam running) asks that host for its game and joins it as an invite; no answer in 20 s is
+  shown to the player and the asking goes on for two more minutes. A port of another wire version answers a find
+  with its fingerprint, shown as "a different version". The direct id is stored in `user/online-id.txt` with the
+  PC's name, so a copied game folder makes its own.
+- Order: the game's frames carry a per-peer sequence and a per-start run id (`vnet.cpp`). A frame ahead of its turn
+  waits up to 100 ms for the ones before it; late and second copies are dropped. Both transports go through it.
+- `online_notice.cpp`: notices from the network layer (no answer, other version, Steam offline, invites without the
+  overlay) as an ImGui box in the game's window; the pad is the box's while it shows (`hooks_input.cpp`).
+- The fingerprint (lobby key and the direct version answer) is the protocol's, `sptd-net1`, not the release: change
+  it with the direct transport's `kWire` only when what players send each other changes.
 - The launcher (TRG Launcher, `launcher/src/project.cpp`): an Online section of the game's settings
   (`GameInfo::sections`, trg-launcher branch `sptd-0.2.1-online`) writes `sptd_online`, `sptd_online_name`,
   `sptd_online_port` and `sptd_online_lan`; its Join a game by address row starts the game with
@@ -179,9 +190,16 @@ Lessons (each one cost a session):
 - The session nonce must be the same on every PC (made from the XNKID); XNetInAddrToXnAddr answers the current
   session's XNKID.
 - Guest writes from network threads stop once shutdown is requested (the title's memory goes in OnStop).
+- The game's join drops the joining player (807A1002 on the joiner, 807A100A on the host) when the host's burst of
+  join messages arrives crossed or with a gap: Xbox LIVE kept a peer's packets in order. Hence the ordering above;
+  with it, four players join through 10% loss and 120 +/- 60 ms per hop (test builds' `SPTD_NET_SIM`).
+- A new player has about a second, once the host sends the member list, to connect to every other player; over the
+  host's relay that is four trips each way, which is why the host introduces players at hello.
 
 Test: `SPTD_NET_TRACE=1` logs the network, session and LIVE calls and, in test builds (SPTD_DEV_AIDS), the game's
 connection layer and the first near-null guest fault. `tools/testrun.ps1 -TestSlot <name>` runs a second copy.
+Test builds only: `SPTD_NET_SIM="loss=10,delay=120,jitter=60,dup=3"` makes a copy's sends act like a bad internet
+link (each copy sets its own, so both directions suffer), and `wire=2` makes it speak another wire version.
 
 ## Developer aids
 
@@ -199,5 +217,6 @@ connection layer and the first near-null guest fault. `tools/testrun.ps1 -TestSl
 - The launcher's title-screen art is taken from the first non-dark frame from 32 s after the first frame (the
   game shows black for ~30 s at start); the first version captured a black frame at 20 s.
 - On the game-mode screen, the locked "HARD" entry draws with garbled letters; not yet checked against a console.
-- Online: tested on one PC (2 and 4 copies over direct UDP; Steam init, lobby and lobby list). Two PCs, NAT, and
-  Steam invites between two accounts are untested.
+- Online: tested on one PC (2 and 4 copies over direct UDP, also through `SPTD_NET_SIM`; joining by address from
+  the launcher; the release exe joining on a hidden desktop; Steam init, lobby and lobby list). Two PCs, NAT, and
+  Steam invites between two accounts are untested. The Linux build of this version has not been compiled.

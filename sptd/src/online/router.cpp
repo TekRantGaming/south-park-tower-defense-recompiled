@@ -15,6 +15,8 @@ void Receive(uint64_t from, const uint8_t* data, size_t size) {
 
 void PeerLost(uint64_t peer) { vnet::PeerLost(peer); }
 
+void Tick() { vnet::Tick(); }
+
 void Join(const Advert& advert) { sessions::InviteAccepted(advert); }
 
 void Started() {}

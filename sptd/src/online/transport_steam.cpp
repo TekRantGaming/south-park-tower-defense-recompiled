@@ -69,7 +69,7 @@ constexpr int kMaxPlayers = 4;
   X(SteamAPI_SteamUser_v023) X(SteamAPI_SteamFriends_v018) X(SteamAPI_SteamUtils_v011)                             \
   X(SteamAPI_SteamMatchmaking_v009) X(SteamAPI_SteamNetworkingMessages_SteamAPI_v002)                              \
   X(SteamAPI_SteamNetworkingUtils_SteamAPI_v004) X(SteamAPI_ISteamUser_GetSteamID) X(SteamAPI_ISteamUser_BLoggedOn) \
-  X(SteamAPI_ISteamUtils_GetAppID) X(SteamAPI_ISteamFriends_GetPersonaName)                                        \
+  X(SteamAPI_ISteamUtils_GetAppID) X(SteamAPI_ISteamUtils_IsOverlayEnabled) X(SteamAPI_ISteamFriends_GetPersonaName)                                        \
   X(SteamAPI_ISteamFriends_SetRichPresence) X(SteamAPI_ISteamFriends_ClearRichPresence)                            \
   X(SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog) X(SteamAPI_ISteamMatchmaking_CreateLobby)              \
   X(SteamAPI_ISteamMatchmaking_LeaveLobby) X(SteamAPI_ISteamMatchmaking_RequestLobbyData)                          \
@@ -221,7 +221,7 @@ class Steam final : public Transport {
     api_.SteamAPI_ISteamFriends_SetRichPresence(friends_, kProductKey, kProductValue);
     api_.SteamAPI_ISteamFriends_SetRichPresence(friends_, "status", "South Park: Let's Go Tower Defense Play!");
     self.peer = self_;
-    self.name = CleanName(api_.SteamAPI_ISteamFriends_GetPersonaName(friends_));
+    self.name = CleanName(api_.SteamAPI_ISteamFriends_GetPersonaName(friends_), self_);
     REXLOG_INFO("SPTD online: Steam (app 480) as {} ({})", self.name, self_);
     if (const uint64_t lobby = LobbyArgument(Arguments())) {
       REXLOG_INFO("SPTD online: started to join Steam lobby {}", lobby);
@@ -234,6 +234,7 @@ class Steam final : public Transport {
   Network Kind() const override { return Network::Steam; }
 
   bool Send(uint64_t peer, const uint8_t* data, size_t size, bool reliable) override {
+    if (stop_) return false;
     SteamNetworkingIdentity id{};
     id.SetSteamID64(peer);
     const int flags = (reliable ? k_nSteamNetworkingSend_ReliableNoNagle : k_nSteamNetworkingSend_UnreliableNoNagle) |
@@ -248,6 +249,7 @@ class Steam final : public Transport {
   }
 
   void Disconnect(uint64_t peer) override {
+    if (stop_) return;
     SteamNetworkingIdentity id{};
     id.SetSteamID64(peer);
     api_.SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser(messages_, id);
@@ -259,6 +261,7 @@ class Steam final : public Transport {
   }
 
   int PingMs(uint64_t peer) const override {
+    if (stop_) return 0;
     SteamNetworkingIdentity id{};
     id.SetSteamID64(peer);
     SteamNetConnectionRealTimeStatus_t quick{};
@@ -310,7 +313,18 @@ class Steam final : public Transport {
 
   void ShowInviteUi() override {
     Post([this] {
-      if (lobby_) api_.SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog(friends_, lobby_);
+      // The overlay is only there when Steam could hook the game's window (not always when the game was started
+      // outside Steam, and seldom on Linux): then the player is told the friends list way.
+      if (lobby_ && api_.SteamAPI_ISteamUtils_IsOverlayEnabled(utils_)) {
+        api_.SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog(friends_, lobby_);
+        return;
+      }
+      Notice("Invite from your Steam friends list",
+             lobby_ ? "The Steam overlay is not available in this window. Open your Steam friends list, right-click "
+                      "a friend and choose Invite to Game; or your friend starts the game, right-clicks your name "
+                      "and chooses Join Game."
+                    : "Your game is not open on Steam yet. Wait a moment in the lobby and try again, or invite from "
+                      "your Steam friends list (right-click a friend, Invite to Game).");
     });
   }
 
@@ -363,7 +377,9 @@ class Steam final : public Transport {
     };
     if (get(kProductKey) != kProductValue) return false;
     const std::string build = get(kBuildKey);
+    other_version_.clear();
     if (build != Fingerprint()) {
+      other_version_ = build;
       if (log)
         REXLOG_WARN("SPTD online: {}'s game is another version ({}; this is {})", get("sptd_name"), build,
                     Fingerprint());
@@ -393,7 +409,9 @@ class Steam final : public Transport {
           if (advertising_) PublishAdvert();
           else Unadvertise();
         } else {
-          REXLOG_WARN("SPTD online: Steam could not create a lobby ({})", int(created.m_eResult));
+          REXLOG_WARN("SPTD online: Steam could not create a lobby ({}); trying again in 5 seconds",
+                      int(created.m_eResult));
+          if (advertising_) retry_lobby_ = Clock::now() + std::chrono::seconds(5);
         }
       } else if (list_call_ && completed.m_hAsyncCall == list_call_) {
         list_call_ = 0;
@@ -422,8 +440,19 @@ class Steam final : public Transport {
       if (data.m_ulSteamIDLobby == join_lobby_ && data.m_ulSteamIDMember == join_lobby_) {
         join_lobby_ = 0;
         Advert a;
-        if (data.m_bSuccess && ReadAdvert(data.m_ulSteamIDLobby, a, true)) sinks_.join(a);
-        else REXLOG_WARN("SPTD online: Steam lobby {} is not an open game of this version", data.m_ulSteamIDLobby);
+        if (data.m_bSuccess && ReadAdvert(data.m_ulSteamIDLobby, a, true)) {
+          sinks_.join(a);
+        } else if (!data.m_bSuccess || other_version_.empty()) {
+          REXLOG_WARN("SPTD online: Steam lobby {} is not an open game", data.m_ulSteamIDLobby);
+          Notice("That game is not open any more",
+                 "The game you were invited to has closed or started without you. Ask your friend to host again "
+                 "(Xbox LIVE Game, Create New Game) and send a new invite.");
+        } else {
+          Notice("This game is a different version",
+                 "Your friend's game runs a version of South Park: Let's Go Tower Defense Play! Recompiled that "
+                 "cannot play with this one (" + other_version_ + ", this is " + Fingerprint() +
+                 "). Both players need the latest version: update the port, then try again.");
+        }
       }
       return;
     }
@@ -443,6 +472,28 @@ class Steam final : public Transport {
       api_.SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser(messages_, request.m_identityRemote);
       return;
     }
+    SteamServersDisconnected_t offline{};
+    if (Callback(m, offline)) {
+      REXLOG_WARN("SPTD online: lost the connection to Steam ({})", int(offline.m_eResult));
+      if (!told_offline_) {
+        told_offline_ = true;
+        Notice("Steam is offline", "Steam lost its connection, so online games over Steam stop until it is back. "
+                                   "Restart the game once Steam is online again.");
+      }
+      return;
+    }
+    SteamServersConnected_t online{};
+    if (Callback(m, online)) {
+      REXLOG_INFO("SPTD online: connected to Steam again");
+      told_offline_ = false;
+      return;
+    }
+    SteamShutdown_t closing{};
+    if (Callback(m, closing)) {
+      REXLOG_WARN("SPTD online: Steam is closing");
+      Notice("Steam closed", "Steam was closed, so online games over Steam end. Start Steam, then restart the game.");
+      return;
+    }
     SteamNetworkingMessagesSessionFailed_t failure{};
     if (Callback(m, failure)) {
       const uint64_t peer = failure.m_info.m_identityRemote.GetSteamID64();
@@ -458,13 +509,26 @@ class Steam final : public Transport {
 
   void Run() {
     std::vector<SteamNetworkingMessage_t*> batch(64);
+    const auto overlay_check = Clock::now() + std::chrono::seconds(30);
+    bool overlay_logged = false;
     while (!stop_) {
+      if (!overlay_logged && Clock::now() >= overlay_check) {  // once the window is up: can invites use it?
+        overlay_logged = true;
+        REXLOG_INFO("SPTD online: Steam overlay {}", api_.SteamAPI_ISteamUtils_IsOverlayEnabled(utils_)
+                                                         ? "on (invites open in the game)"
+                                                         : "not in this window (invites from the friends list)");
+      }
       std::deque<std::function<void()>> tasks;
       {
         std::lock_guard lock(mutex_);
         tasks.swap(tasks_);
       }
       for (auto& t : tasks) t();
+      if (retry_lobby_ != Clock::time_point{} && Clock::now() >= retry_lobby_) {
+        retry_lobby_ = {};
+        if (advertising_ && !lobby_ && !create_call_)
+          create_call_ = api_.SteamAPI_ISteamMatchmaking_CreateLobby(matchmaking_, k_ELobbyTypePublic, kMaxPlayers);
+      }
       api_.SteamAPI_ManualDispatch_RunFrame(pipe_);
       CallbackMsg_t m{};
       while (api_.SteamAPI_ManualDispatch_GetNextCallback(pipe_, &m)) {
@@ -478,12 +542,18 @@ class Steam final : public Transport {
         any = true;
         for (int i = 0; i < n; ++i) {
           SteamNetworkingMessage_t* msg = batch[i];
+          const uint64_t from = msg->m_identityPeer.GetSteamID64();
+          {
+            std::lock_guard lock(mutex_);
+            if (!lost_.empty() && lost_.erase(from))  // the session came back (AutoRestartBrokenSession)
+              REXLOG_INFO("SPTD online: {} is back", from);
+          }
           if (msg->m_cbSize > 0 && msg->m_pData)
-            sinks_.receive(msg->m_identityPeer.GetSteamID64(), static_cast<const uint8_t*>(msg->m_pData),
-                           size_t(msg->m_cbSize));
+            sinks_.receive(from, static_cast<const uint8_t*>(msg->m_pData), size_t(msg->m_cbSize));
           msg->Release();
         }
       }
+      if (sinks_.tick) sinks_.tick();
       if (!any) std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
   }
@@ -514,6 +584,9 @@ class Steam final : public Transport {
   bool advertising_ = false;
   uint64_t lobby_ = 0, join_lobby_ = 0;
   SteamAPICall_t create_call_ = 0, list_call_ = 0;
+  Clock::time_point retry_lobby_{};
+  std::string other_version_;  // the last ReadAdvert's other build, when that is why it failed
+  bool told_offline_ = false;
 };
 
 }  // namespace

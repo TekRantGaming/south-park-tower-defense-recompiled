@@ -24,6 +24,7 @@
 #include "generated/default/south_park_td_init.h"
 #include "online/guest.h"
 #include "online/online.h"
+#include "online_notice.h"
 #include "paths.h"
 #include "recomp_achievements.h"
 #include "settings.h"
@@ -70,7 +71,15 @@ class SouthParkTdApp : public rex::app::TitleApp {
              "and install your Xbox Live Arcade package there.");
       return {};
     }
-    if (!GetUI().IsHeadless()) sptd::StyleAchievementPopUp(GetUI());
+    if (!GetUI().IsHeadless()) {
+      sptd::StyleAchievementPopUp(GetUI());
+      // Online notices (a direct address that never answered, a host with another version...) as a prompt in the
+      // game's window: the game's own screens have no words for them.
+      rex::ui::IUISystem* ui = &GetUI();
+      sptd::online::SetNoticeHandler([ui](const std::string& heading, const std::string& body) {
+        sptd::ShowOnlineNotice(*ui, heading, body);
+      });
+    }
     sptd::PrepareShaderCache();
     sptd::MountInstalledDlc(game);
     if (sptd::PreparingShaders()) {
@@ -103,6 +112,7 @@ class SouthParkTdApp : public rex::app::TitleApp {
 
   void OnShutdown() override {
     sptd::DisconnectRecompAchievements();
+    sptd::online::SetNoticeHandler(nullptr);
     sptd::online::Stop();
     TitleApp::OnShutdown();
   }

@@ -38,6 +38,7 @@
 #include <rex/ppc/recompiled_code.h>
 
 #include "launcher_link.h"
+#include "online_notice.h"
 #include "settings.h"
 #include "shader_prepare.h"
 
@@ -248,6 +249,22 @@ bool NextDevKeystroke(uint8_t* base, uint32_t keystroke) {
   return true;
 }
 
+// An online notice on screen (online_notice.h) has the pad: its buttons close the notice, and the game sees a pad
+// at rest. XINPUT_STATE (big endian): +0 packet, +4 buttons, +6 triggers, +8 sticks.
+void NoticeTakesPad(uint8_t* base, uint32_t state) {
+  if (!OnlineNoticeSwallowsPad()) return;
+  OnlineNoticePad(Load16(base, state + 4));
+  std::memset(base + state + 4, 0, 12);
+}
+
+// The same for a keystroke the game read: it closes the notice instead, and the game is told there was none.
+void NoticeTakesKeystroke(PPCContext& ctx, uint8_t* base, uint32_t keystroke) {
+  if (ctx.r3.u32 != 0 || !keystroke || !OnlineNoticeSwallowsPad()) return;
+  OnlineNoticeKey(Load16(base, keystroke), (Load16(base, keystroke + 4) & 1) != 0);
+  std::memset(base + keystroke, 0, 8);
+  ctx.r3.u64 = 0x10D2;  // ERROR_EMPTY
+}
+
 }  // namespace
 }  // namespace sptd
 
@@ -269,6 +286,7 @@ REX_HOOK_RAW(sub_82448838) {
     static uint32_t packet = 0;
     sptd::Store32(base, state, ++packet);
     sptd::Store16(base, state + 4, sptd::Load16(base, state + 4) | sptd::DevButtons());
+    sptd::NoticeTakesPad(base, state);
     return;
   }
   const bool connected = ctx.r3.u32 == 0 && state;
@@ -278,6 +296,7 @@ REX_HOOK_RAW(sub_82448838) {
   sptd::ApplyDeadzone(base, state + 8, sptd::Settings().deadzone.Get());
   sptd::ApplyDeadzone(base, state + 12, sptd::Settings().deadzone.Get());
   sptd::ApplyCameraStick(base, state);
+  sptd::NoticeTakesPad(base, state);
 }
 
 REX_EXTERN(__imp__sub_82448840);
@@ -309,6 +328,7 @@ REX_HOOK_RAW(sub_82448908) {
     if (user_ptr) sptd::Store32(base, user_ptr, 0);
     ctx.r3.u64 = 0;
   }
+  sptd::NoticeTakesKeystroke(ctx, base, keystroke);
 }
 
 // XInputGetKeystroke(user r3, reserved r4, keystroke r5).
@@ -321,4 +341,5 @@ REX_HOOK_RAW(sub_82448928) {
     sptd::RemapKeystroke(base, keystroke);
   else if (sptd::NextDevKeystroke(base, keystroke))
     ctx.r3.u64 = 0;
+  sptd::NoticeTakesKeystroke(ctx, base, keystroke);
 }

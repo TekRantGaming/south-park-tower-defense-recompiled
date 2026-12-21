@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace sptd::online {
@@ -35,6 +36,14 @@ const Identity& Self();
 
 // The XUID for a peer id on the active network (the same rule every player applies).
 uint64_t XuidForPeer(uint64_t peer);
+
+// Tells the player something the game's own screens cannot (a direct address that never answered, a host with
+// another version): main.cpp shows it as a prompt in the game's window. Any thread; logged as well.
+using NoticeFn = std::function<void(const std::string& heading, const std::string& body)>;
+void SetNoticeHandler(NoticeFn fn);
+void Notice(const std::string& heading, const std::string& body);
+// Takes the notice showing away (it no longer applies). A new Notice also replaces the one showing.
+void ClearNotice();
 
 // Online XUIDs start with 0x0009 (chapter 14 of the playbook: the game checks).
 inline constexpr uint64_t kOnlineXuidPrefix = 0x0009000000000000ull;
