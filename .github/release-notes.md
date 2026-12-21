@@ -27,12 +27,13 @@ Some antivirus programs that are not up to date may flag south_park_td.exe as ma
 Kaspersky is the one most often reported. If you cannot update it, Kaspersky's free online check (OpenTIP) shows the file is safe.
 
 Clean scans for this release:
-- south_park_td.exe: (to be added at release)
-- SouthParkTD-v2.1.0-windows-x64.zip: (to be added at release)
+- south_park_td.exe: [VirusTotal](https://www.virustotal.com/gui/file/1f15cc139b5bfdca4b14a34346670446c52980364fabe02580d603aa631805d4?nocache=1)
+- south_park_td_game.exe: [VirusTotal](https://www.virustotal.com/gui/file/dea6600a46a2645682e0cb9478730327d91d84310bf36303706e33276f7ee158?nocache=1)
+- SouthParkTD-v2.1.0-windows-x64.zip: [VirusTotal](https://www.virustotal.com/gui/file/89d649a85ae54f3ab36c161fff9091a85603c0da76f0b983f3c3aadf82c8ea3b?nocache=1)
 
 ### SHA-256
-- `SouthParkTD-v2.1.0-windows-x64.zip`: (to be added at release)
-- `SouthParkTD-v2.1.0-linux-x86_64.AppImage`: (to be added at release)
-- `SouthParkTD-v2.1.0-linux-x86_64.tar.xz`: (to be added at release)
+- `SouthParkTD-v2.1.0-windows-x64.zip`: `89d649a85ae54f3ab36c161fff9091a85603c0da76f0b983f3c3aadf82c8ea3b`
+- `SouthParkTD-v2.1.0-linux-x86_64.AppImage`: `5c521ea406a171e31a6406bf786cb1456423aa29f885efa24db756ed0d282255`
+- `SouthParkTD-v2.1.0-linux-x86_64.tar.xz`: `0383ca4f6e052382a410469ffe2572760c628994fd339ff1cd7eda9be1e61b28`
 
 The same hashes are in `SHA256SUMS.txt` in the release.
