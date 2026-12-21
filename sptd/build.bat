@@ -1,7 +1,7 @@
 @echo off
 rem Builds the game. Usage: build.bat [sptd-relwithdebinfo|sptd-release] [--fresh]
 rem Uses Visual Studio's environment, CMake, Ninja and LLVM, or the LLVM in
-rem ..\tools\llvm when one is there (the SDK wants Clang 20 or newer).
+rem ..\tools\llvm when one is there (Visual Studio 2022's Clang 19.1 or newer).
 setlocal
 set PRESET=%1
 if "%PRESET%"=="" set PRESET=sptd-relwithdebinfo

@@ -23,6 +23,7 @@ if (-not $Exe) { $Exe = "$repo\sptd\out\build\sptd-relwithdebinfo\south_park_td_
 if (-not $GameDir) { $GameDir = "$repo\game" }
 $run = Join-Path $work "runs\$Name"
 $env:TEMP = Join-Path $work "tmp"; $env:TMP = $env:TEMP   # Add-Type's temporary files stay in the work folder
+New-Item -ItemType Directory -Force $env:TEMP | Out-Null   # Add-Type fails when the folder is missing (a fresh checkout)
 
 $slot = New-Object System.Threading.Mutex($false, "Global\south-park-td-game-test-slot")
 if (-not $slot.WaitOne([TimeSpan]::FromSeconds(30))) { "The game test slot is held by another run: nothing started."; exit 9 }

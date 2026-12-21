@@ -293,7 +293,7 @@ No emulator runs while you play. The Xbox 360 runs PowerPC code, and a recompile
 <details>
 <summary><b>Building from source (for developers)</b></summary>
 
-You need Visual Studio 2022 Build Tools with Clang, CMake and Ninja, and your own package.
+You need Visual Studio 2022 Build Tools with CMake and Ninja, Clang 19 or newer (Visual Studio's own "C++ Clang Compiler for Windows", or [LLVM](https://github.com/llvm/llvm-project/releases) installed to `tools\llvm`), Python 3 for the release step, and your own package.
 
 ```powershell
 git clone --recursive https://github.com/TekRantGaming/south-park-tower-defense-recompiled
@@ -304,7 +304,7 @@ launcher\build.bat Release                                # the launcher
 .\tools\make_release.ps1 -Version 2.0.0                   # the release zips in dist\v2.0.0
 ```
 
-For Linux, in Linux or WSL (Ubuntu 24.04) after `setup.ps1`: `tools/linux/build_linux.sh`, then `tools/linux/build_appimage.sh 2.0.0 <appimagetool>`.
+For Linux, in Linux or WSL (Ubuntu 24.04, with `clang-20`, `cmake`, `ninja-build`, `curl` and `unzip`) after `setup.ps1`: `tools/linux/build_linux.sh` (it downloads the Linux SDK the first time), then `tools/linux/build_appimage.sh 2.0.0 <appimagetool>`.
 
 The game builds into `sptd\out\build\sptd-release` and the launcher into `launcher\build`.
 
