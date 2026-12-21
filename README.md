@@ -44,6 +44,7 @@
 
 | | | |
 | :--- | :--- | :--- |
+| 🌐 **Online co-op** for up to 4 players, Windows and Linux together | 🎟️ **Steam invites, lobbies and Quick Match**, nothing to set up on your router | 📡 **Direct IP and LAN games**, or join a friend by address from the launcher |
 | 🖥️ **Up to 8K**, drawn at 2x (1440p), 3x (4K) or up to 6x | ⏱️ **The console's 60 fps**, paced exactly like the Xbox 360 | 🧩 **Both add-on packs** from your own copies: none, one or both |
 | 🚀 **No shader stutter**: shaders are built on your PC before you play | 🎮 **Any controller**, remapping, or keyboard and mouse | ✨ **AMD FSR 1 and NVIDIA NIS**, FXAA and up to 16x texture filtering |
 | 📦 **Fully portable**: everything stays in the folder you unzip | 🌍 **Six languages**: English, French, German, Spanish, Italian, Japanese | 🏆 **Achievements** with an Xbox 360 style pop-up and the TRG chime |
@@ -55,6 +56,12 @@ What changed in each version is on the [releases page](https://github.com/TekRan
 <div align="center">
 
 ## A launcher made for the couch
+
+<img src="docs/images/v2/online-lobby.jpg" alt="An online lobby with four players" width="49%">
+<img src="docs/images/v2/online.jpg" alt="The Online settings" width="49%">
+<sub><b>Online co-op</b> for up to four, over Steam or direct IP &nbsp;·&nbsp; <b>Online</b>: how you connect, your name, the port, and join a game by address</sub>
+
+<br><br>
 
 <img src="docs/images/v2/setup.jpg" alt="Set up: your copy of the game" width="49%">
 <img src="docs/images/v2/setup-dlc.jpg" alt="Set up: the add-on packs" width="49%">
@@ -89,7 +96,7 @@ What changed in each version is on the [releases page](https://github.com/TekRan
 <br>
 
 > [!NOTE]
-> **Playing v0.1.0?** Update from your launcher as usual. Version 2.0 installs into the same folder, moves your game files and settings in, and copies your saves from where v0.1.0 kept them. See [Coming from v0.1.0](#coming-from-v010).
+> **Playing v0.1.0?** Update from your launcher as usual. The new version installs into the same folder, moves your game files and settings in, and copies your saves from where v0.1.0 kept them. See [Coming from v0.1.0](#coming-from-v010).
 
 ## Getting started
 
@@ -233,6 +240,17 @@ The game runs one step per frame at the console's 60 Hz, so there is deliberatel
 
 </td>
 </tr>
+<tr>
+<td valign="middle">
+
+### Online
+- **Online play**: **Auto** (Steam when it's running, else direct IP), **Steam**, **Direct IP** or **Off**
+- **Your name** in direct games, the **port**, and whether **games on your network** show up
+- **Join a game by address**: type the host's address and the game starts straight into their lobby
+
+</td>
+<td width="55%"><img src="docs/images/v2/online.jpg" alt="Online settings"></td>
+</tr>
 </table>
 
 ### No shader stutter
@@ -257,6 +275,7 @@ In the game, **hold Back and Start** on your controller to close it and come bac
 | Add-on packs | bought on Xbox Live | from your own copies |
 | Full game | bought on Xbox Live | unlocked |
 | Achievement pop-ups | console | Xbox 360 style, with the TRG chime |
+| Online co-op | Xbox LIVE (closed down) | Steam or direct IP, up to 4 players, Windows and Linux together |
 
 ## Good to know
 
@@ -268,7 +287,7 @@ A few v0.1.0 options are gone: the 2x MSAA switch, the Full game / Trial switch 
 
 ### Playing online
 
-**Xbox LIVE Game** works again: co-op for up to 4 players. It connects in one of two ways, chosen under **Online** in the game's settings in the launcher (or RecompLauncher's settings, or `sptd_online` in `south_park_td.toml`). Steam players only meet Steam players and direct players only direct ones, so everyone in a game picks the same way.
+**Xbox LIVE Game** works again: co-op for up to 4 players. It connects in one of two ways, chosen under **Online** in the game's settings in the launcher (or RecompLauncher's settings, or `sptd_online` in `south_park_td.toml`). Windows and Linux (Steam Deck too) play together. Steam players only meet Steam players and direct players only direct ones, so everyone in a game picks the same way.
 
 - **Steam** (used by Auto when Steam is running): your Steam name is your gamertag, and nothing needs setting up on your router. Host with **Create New Game**; friends join through a Steam invite, **Join Game** in their friends list, or **Quick Match** / **Search for Game**, which list the Steam games of this port. Steam shows you as playing Spacewar (app 480), the usual way for ports without their own Steam page.
 - **Direct IP** (used by Auto without Steam): UDP port 27090. Games on your own network show up in **Quick Match** and **Search for Game**. To join over the internet, the host sets **Online play** to **Direct IP**, forwards UDP port 27090 on their router to their PC and waits in their lobby; you press **Join a game by address** under **Online** in the launcher and type their address (add `:port` for another port). The game starts and takes you to the host's lobby as if you had accepted an invite. Without the launcher, start the game with `--sptd.online_join=<host address>`. Your name in direct games and the port are under **Online** too (`sptd_online_name`, `sptd_online_port`).
@@ -309,7 +328,7 @@ The game's log is in `games\south_park_td\logs` inside the port's folder (beside
 
 ### How it works
 
-No emulator runs while you play. The Xbox 360 runs PowerPC code, and a recompiler translates every function of the game's program, read from your own package, into code a PC processor runs directly. The ReXGlue SDK then runs it, drawing with DirectX 12 on Windows and Vulkan on Linux. Version 2.0 moves the port to ReXGlue SDK v0.12 and the new launcher. Technical notes on every fix are in [NOTES.md](NOTES.md).
+No emulator runs while you play. The Xbox 360 runs PowerPC code, and a recompiler translates every function of the game's program, read from your own package, into code a PC processor runs directly. The ReXGlue SDK then runs it, drawing with DirectX 12 on Windows and Vulkan on Linux. Version 2.0 moves the port to ReXGlue SDK v0.12 and the new launcher. Version 2.1 brings back the game's Xbox LIVE mode: the game still thinks it's on Xbox LIVE, while the port carries its sessions, invites and packets over Steam or plain UDP instead, keeping them in order on real internet connections. Technical notes on every fix are in [NOTES.md](NOTES.md).
 
 <details>
 <summary><b>Building from source (for developers)</b></summary>
