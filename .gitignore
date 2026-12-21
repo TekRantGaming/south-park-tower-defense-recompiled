@@ -11,6 +11,7 @@
 
 # --- Downloaded / build output ---
 /tools/rexglue/
+/tools/steamworks/
 /sptd/out/
 /launcher/build/
 /launcher/build-*/

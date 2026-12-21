@@ -138,6 +138,45 @@ STFS package with title ID and `default.xex` CRC checks, display/graphics/gamepl
 Controller remapping hooks `sub_82448838` (the title's `XInputGetState` stub: a branch to
 `XamInputGetState(user, flags, state)`, so the state pointer is `r5`) and `sub_82448840` (`XInputSetState`).
 
+## Online co-op (0.2.1)
+
+The game's Xbox LIVE mode (4 players, host and peers, VDP game socket on port 1000) runs over a layer in
+`sptd/src/online`, with two transports under it. Setting `sptd_online`: `auto` (Steam when it starts, else direct),
+`steam`, `direct`, `off`.
+
+- `live_signin.cpp`: player 1 is signed in to LIVE with a XUID made from the network id (`0x0009` + 48 bits) and
+  the Steam or direct name; privileges granted. Overrides the SDK's sign-in exports.
+- `vnet.cpp`: the game's sockets (NetDll socket, bind, WSASendTo, WSARecvFrom, select, ...) become virtual
+  sockets carried by the transport; XNet (XNADDR with `SPTD` + network id, XnAddrToInAddr, Connect, QoS) answered
+  from the same ids. All NetDll exports take the caller type first (r3); the 9th argument on is on the stack.
+- `sessions.cpp`: XGI session messages (XMsgStartIORequest app 0xFB: create, delete, join, leave, start, end,
+  search, search by id, details) and XUserMuteListQuery; the host's session (info, details, QoS data) is
+  advertised by the transport. Accepted invites go to the game as `XN_LIVE_INVITE_ACCEPTED` with
+  XInviteGetAcceptedInfo (the game's library copy, `sub_82406EE8`) answered.
+- `transport_steam.cpp`: Steamworks flat API, loaded at run time (`steam_api64.dll` / `libsteam_api.so` beside the
+  exe, from the SDK in `tools/steamworks`, git-ignored; builds without it have direct only). App 480, manual
+  callback dispatch, lobbies (`sptd_product` + `sptd_build` keys, the advert in hex chunks), rich presence
+  `+connect_lobby`, SteamNetworkingMessages for packets. Same approach as King Kong Recompiled.
+- `transport_direct.cpp`: UDP (default port 27090, the next of 8 when taken), `SPTD` packets: hello, find, advert,
+  data, ping. Peers relay through the host. `--sptd.online_join=host[:port]` asks that host for its game and
+  joins it as an invite.
+
+Lessons (each one cost a session):
+
+- Without an overlapped, XSessionJoinRemote and friends read GetLastError() for the answer: a synchronous
+  XMsgStartIORequest must set the guest thread's last error (KTHREAD +0x160). A stale error there made the host
+  drop every joiner with 0x807A1017.
+- A receive left waiting keeps only the data buffers, from and fromlen: the WSABUF array and the flags word are on
+  the caller's stack. Reading or writing them at completion zeroed a saved r29 in a UI handler and crashed the
+  joiner at game start.
+- The Xbox 360 XINVITE_INFO is 84 bytes: invitee XUID, inviter XUID, title id, host XSESSION_INFO at +20, flag.
+- The session nonce must be the same on every PC (made from the XNKID); XNetInAddrToXnAddr answers the current
+  session's XNKID.
+- Guest writes from network threads stop once shutdown is requested (the title's memory goes in OnStop).
+
+Test: `SPTD_NET_TRACE=1` logs the network, session and LIVE calls and, in test builds (SPTD_DEV_AIDS), the game's
+connection layer and the first near-null guest fault. `tools/testrun.ps1 -TestSlot <name>` runs a second copy.
+
 ## Developer aids
 
 - `--sptd_null_trace=true` logs a symbolized host stack when guest code touches the guest null page (Windows).
@@ -154,4 +193,5 @@ Controller remapping hooks `sub_82448838` (the title's `XInputGetState` stub: a 
 - The launcher's title-screen art is taken from the first non-dark frame from 32 s after the first frame (the
   game shows black for ~30 s at start); the first version captured a black frame at 20 s.
 - On the game-mode screen, the locked "HARD" entry draws with garbled letters; not yet checked against a console.
-- Online play (Xbox LIVE game mode) is not supported.
+- Online: tested on one PC (2 and 4 copies over direct UDP; Steam init, lobby and lobby list). Two PCs, NAT, and
+  Steam invites between two accounts are untested.

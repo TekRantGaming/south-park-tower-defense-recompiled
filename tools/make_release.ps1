@@ -44,7 +44,7 @@ foreach ($p in $parts) { foreach ($f in $p.Files) { if (-not (Test-Path $f)) { t
 
 # No test aids in a release (the RelWithDebInfo build has them; sptd-release must not).
 $exeText = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $gameBuild 'south_park_td_game.exe')))
-if ($exeText -match 'SPTD_DEV_INPUT|SPTD_DEV_REMAP|SPTD_DUMP_IMAGE') { throw 'south_park_td_game.exe still has the test aids: build sptd-release' }
+if ($exeText -match 'SPTD_DEV_INPUT|SPTD_DEV_REMAP|SPTD_DEV_BEHIND|SPTD_DUMP_IMAGE') { throw 'south_park_td_game.exe still has the test aids: build sptd-release' }
 
 $Out = [IO.Path]::GetFullPath($Out)
 $top = Join-Path $Out "v$Version"

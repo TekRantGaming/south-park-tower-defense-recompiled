@@ -172,6 +172,41 @@
       "defaults": {
         "sptd_vibration": "100"
       }
+    },
+    {
+      "id": "online",
+      "label": "Online",
+      "group": "Online",
+      "help": "How Xbox LIVE Game connects. Auto uses Steam when it is running (invites and Join Game), else direct IP over UDP port 27090. Off keeps the menu signed out.",
+      "choices": [
+        {
+          "label": "Auto",
+          "set": {
+            "sptd_online": "auto"
+          }
+        },
+        {
+          "label": "Steam",
+          "set": {
+            "sptd_online": "steam"
+          }
+        },
+        {
+          "label": "Direct IP",
+          "set": {
+            "sptd_online": "direct"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "sptd_online": "off"
+          }
+        }
+      ],
+      "defaults": {
+        "sptd_online": "auto"
+      }
     }
   ],
   "folders": {

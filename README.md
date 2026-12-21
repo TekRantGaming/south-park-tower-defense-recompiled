@@ -266,9 +266,18 @@ Update from the v0.1.0 launcher as usual: it installs 2.0 into the same folder a
 
 A few v0.1.0 options are gone: the 2x MSAA switch, the Full game / Trial switch (the port is always the full game), the F2 frame counter and picking your own achievement sound.
 
+### Playing online
+
+**Xbox LIVE Game** works again: co-op for up to 4 players. It connects in one of two ways (setting `sptd_online` in `south_park_td.toml`, or **Online** under RecompLauncher's settings):
+
+- **Steam** (used by Auto when Steam is running): your Steam name is your gamertag. Host with **Create New Game**; friends join through a Steam invite, **Join Game** in their friends list, or **Quick Match** / **Search for Game**, which list Steam games of this port and version. Steam shows you as playing Spacewar (app 480), the usual way for ports without their own Steam page.
+- **Direct IP** (used by Auto without Steam): UDP port 27090. Games on your own network show up in **Quick Match** and **Search for Game**. To join over the internet, the host forwards UDP port 27090 on their router, and you start the game with `--sptd.online_join=<host address>` (add `:port` for another port); the game takes you to the host's lobby as if you had accepted an invite. Set your name with `sptd_online_name`.
+
+Everyone needs the same version of the port. Set `sptd_online = "off"` to keep Xbox LIVE Game signed out.
+
 ### Known issues
 
-- **Xbox LIVE game** (online play) does not work. Local play does.
+- Online play has been tested on one PC (four copies over direct IP, and Steam up to the game list). Games between two PCs, and Steam invites between two Steam accounts, still need testing.
 
 ### Updates
 

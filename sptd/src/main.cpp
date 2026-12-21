@@ -22,10 +22,13 @@
 #include "achievement_chime.h"
 #include "addons.h"
 #include "generated/default/south_park_td_init.h"
+#include "online/guest.h"
+#include "online/online.h"
 #include "paths.h"
 #include "recomp_achievements.h"
 #include "settings.h"
 #include "shader_prepare.h"
+#include "test_window.h"
 
 namespace {
 
@@ -46,6 +49,7 @@ class SouthParkTdApp : public rex::app::TitleApp {
  protected:
   rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {
     sptd::HideWindowsFromStart();
+    sptd::KeepTestWindowsBehind();
     if (auto r = settings.Register(sptd::Settings()); !r) return r;
     sptd::RegisterAliases(settings);
     sptd::ApplyPortableRoot(settings);
@@ -87,6 +91,9 @@ class SouthParkTdApp : public rex::app::TitleApp {
     }
 #endif
     sptd::ConnectRecompAchievements(title.GetAchievementManager());
+    // Online co-op (src/online): Steam or direct UDP under the game's Xbox LIVE mode; not for the shader warm-up.
+    sptd::online::guest::SetBase(title.GetMembase().GetBase());
+    if (!sptd::PreparingShaders()) sptd::online::Start();
     // Never released: the achievement manager goes with the title (TitleApp's final OnStop, before any hook of
     // ours) and drops its callbacks then, so unregistering afterwards would reach a manager that is gone.
     if (!achievements_)
@@ -96,6 +103,7 @@ class SouthParkTdApp : public rex::app::TitleApp {
 
   void OnShutdown() override {
     sptd::DisconnectRecompAchievements();
+    sptd::online::Stop();
     TitleApp::OnShutdown();
   }
 

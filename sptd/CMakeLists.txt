@@ -24,6 +24,17 @@ set(SPTD_HOST_SOURCES
     src/addons.cpp
     src/achievement_chime.cpp
     src/recomp_achievements.cpp
+    src/test_window.cpp
+    src/online/sdk_forward.cpp
+    src/online/net_trace.cpp
+    src/online/guest.cpp
+    src/online/online.cpp
+    src/online/router.cpp
+    src/online/live_signin.cpp
+    src/online/vnet.cpp
+    src/online/sessions.cpp
+    src/online/transport_direct.cpp
+    src/online/transport_steam.cpp
 )
 add_library(south_park_td_common OBJECT ${SPTD_HOST_SOURCES})
 rexglue_setup_host_library(south_park_td_common)
@@ -46,6 +57,26 @@ elseif(TARGET SDL3::SDL3)
 else()
   message(FATAL_ERROR "The SDK's SDL3 target is missing")
 endif()
+# Online co-op over Steam (src/online/transport_steam.cpp), when the Steamworks SDK is in tools/steamworks (its
+# public headers and redistributable_bin; not in git). steam_api is loaded at run time, never linked: without the SDK
+# the game still plays online over direct UDP.
+set(SPTD_STEAMWORKS "${CMAKE_CURRENT_SOURCE_DIR}/../tools/steamworks" CACHE PATH "The Steamworks SDK's sdk folder")
+if(EXISTS "${SPTD_STEAMWORKS}/public/steam/steam_api_flat.h")
+  target_include_directories(south_park_td_common PRIVATE "${SPTD_STEAMWORKS}/public")
+  target_compile_definitions(south_park_td_common PRIVATE SPTD_HAS_STEAM=1)
+  if(WIN32)
+    set(SPTD_STEAM_REDIST "${SPTD_STEAMWORKS}/redistributable_bin/win64/steam_api64.dll")
+  else()
+    set(SPTD_STEAM_REDIST "${SPTD_STEAMWORKS}/redistributable_bin/linux64/libsteam_api.so")
+  endif()
+  message(STATUS "Steamworks SDK found: online co-op over Steam (app 480) is built in")
+else()
+  target_compile_definitions(south_park_td_common PRIVATE SPTD_HAS_STEAM=0)
+  message(STATUS "No Steamworks SDK in ${SPTD_STEAMWORKS}: online co-op is direct UDP only")
+endif()
+if(WIN32)
+  target_link_libraries(south_park_td_common PRIVATE ws2_32)
+endif()
 target_compile_definitions(south_park_td_common PRIVATE SPTD_VERSION="${PROJECT_VERSION}"
   SPTD_DEV_AIDS=$<CONFIG:RelWithDebInfo>)  # test aids (SPTD_DEV_INPUT, SPTD_DUMP_IMAGE) in test builds only
 
@@ -64,6 +95,10 @@ if(WIN32 AND TARGET south_park_td_recompiled)  # made by rexglue_setup_target
   target_compile_options(south_park_td_recompiled PRIVATE "SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/src/seh_prelude.h\"")
 endif()
 target_link_libraries(south_park_td PRIVATE south_park_td_common)
+if(SPTD_STEAM_REDIST AND EXISTS "${SPTD_STEAM_REDIST}")
+  add_custom_command(TARGET south_park_td POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${SPTD_STEAM_REDIST}" "$<TARGET_FILE_DIR:south_park_td>")
+endif()
 target_compile_definitions(south_park_td PRIVATE SPTD_VERSION="${PROJECT_VERSION}" SPTD_DEV_AIDS=$<CONFIG:RelWithDebInfo>)
 string(REPLACE "." "," _sptd_commas "${PROJECT_VERSION}")
 if(WIN32)

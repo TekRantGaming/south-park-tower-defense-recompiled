@@ -46,6 +46,17 @@ class SptdSettings : public rex::SettingOwner {
   REX_SETTING(bool, achievement_sound, true, "Play the achievement sound");
   REX_SETTING(i32, achievement_volume, 80, "Achievement sound volume in percent", rex::Range{0, 100});
 
+  // Online co-op, the game's Xbox LIVE mode (src/online, NOTES.md "Online co-op").
+  REX_SETTING(std::string, online, "auto",
+              "Online co-op network: auto (Steam when it runs, else direct), steam, direct or off",
+              rex::Allowed("auto", "steam", "direct", "off"), rex::kRequiresRestart);
+  REX_SETTING(std::string, online_name, "", "Your name in direct (IP) online games; Steam games use your Steam name");
+  REX_SETTING(i32, online_port, 27090, "UDP port this PC uses for direct (IP) online games",
+              rex::Range{1024, 65535}, rex::kRequiresRestart);
+  REX_SETTING(std::string, online_join, "", "Join the direct game at this address (host or host:port) after the start",
+              rex::kNoSave);
+  REX_SETTING(bool, online_lan, true, "Show direct games on this network in the game's match lists");
+
   // The launcher writes a single draw scale; the SDK has one per axis.
   REX_SETTING(i32, resolution_scale, 0, "Draw scale from 720p for both axes (0 keeps the SDK's)", rex::Range{0, 8});
 };
