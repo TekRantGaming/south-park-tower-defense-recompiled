@@ -276,6 +276,25 @@ trg::launcher3::ProjectConfig SouthParkTd() {
   // launcher's font has no Japanese letters, so that one is named in English.
   game.languages = {{"1", "English"},  {"3", "Deutsch"},  {"5", "Espa\xC3\xB1ol"},
                     {"4", "Fran\xC3\xA7" "ais"}, {"6", "Italiano"}, {"2", "Japanese"}};
+  // Online co-op, the game's Xbox LIVE mode (sptd/src/online, README "Playing online").
+  using Kind = trg::launcher3::GameSetting::Kind;
+  game.sections = {{"Online", {
+      {Kind::kChoice, "sptd_online", "Online play",
+       "How the game's Xbox LIVE menu plays online. Auto uses Steam when Steam is running, else direct (IP) games. "
+       "Off: offline only. Used from the next start.",
+       "auto", {{"auto", "Auto"}, {"steam", "Steam"}, {"direct", "Direct IP"}, {"off", "Off"}}},
+      {Kind::kText, "sptd_online_name", "Name in direct games",
+       "Your name in direct (IP) games, up to 15 letters. Empty: your Windows user name. Steam games use your Steam "
+       "name.", "", {}, 0, 15, "Your Windows user name"},
+      {Kind::kNumber, "sptd_online_port", "Port",
+       "The UDP port this PC uses for direct games. A host playing over the internet forwards it on their router.",
+       "27090", {}, 1024, 65535},
+      {Kind::kToggle, "sptd_online_lan", "Games on this network",
+       "Shows direct games on your own network in the game's Quick Match and Search for Game.", "true"},
+      {Kind::kLaunch, "sptd_join_address", "Join a game by address",
+       "Type the host's address (add :port for another port) and the game starts, then takes you to their lobby as "
+       "if you had accepted an invite.", "", {}, 0, 100, "", "--sptd_online_join="},
+  }}};
   game.prepares_shaders = true;
   // Built on the player's PC (nothing of the game ships): the game plays a short walk through its menus into the
   // first level with a throwaway save folder in a small window, then writes a manifest the launcher checks before
